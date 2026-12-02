@@ -28,12 +28,43 @@ app.on('second-instance', () => {
   if (win) { win.show(); win.webContents.send('action', 'hello'); }
 });
 
+// Keep the whole cat on a screen. The cat sits in the bottom 200px of the
+// window, centered, about 190px wide; the space above is for speech bubbles.
 function clampToScreen(x, y) {
-  const area = screen.getDisplayNearestPoint({ x, y }).workArea;
+  const area = screen.getDisplayNearestPoint({ x: x + WIN_W / 2, y: y + WIN_H - 100 }).workArea;
   return {
-    x: Math.min(Math.max(x, area.x - WIN_W / 2), area.x + area.width - WIN_W / 2),
-    y: Math.min(Math.max(y, area.y - WIN_H / 2), area.y + area.height - WIN_H + 20),
+    x: Math.round(Math.min(Math.max(x, area.x - 35), area.x + area.width - WIN_W + 35)),
+    y: Math.round(Math.min(Math.max(y, area.y - 100), area.y + area.height - WIN_H)),
   };
+}
+
+// Put the window back to its exact size inside the screen. On Windows with
+// display scaling (125%, 150%…), moving a transparent window many times can
+// make it grow a little each time, which pushed the cat off the bottom.
+function placeCat(x, y) {
+  if (!win) return;
+  const p = clampToScreen(x, y);
+  win.setBounds({ x: p.x, y: p.y, width: WIN_W, height: WIN_H });
+  return p;
+}
+
+function catIsLost() {
+  if (!win) return false;
+  const b = win.getBounds();
+  if (b.width !== WIN_W || b.height !== WIN_H) return true;
+  const p = clampToScreen(b.x, b.y);
+  return p.x !== b.x || p.y !== b.y;
+}
+
+function bringBack() {
+  if (!win) return;
+  if (chase) endChase(false);
+  clearTimeout(hideTimer);
+  const area = screen.getPrimaryDisplay().workArea;
+  const p = placeCat(area.x + area.width - WIN_W - 40, area.y + area.height - WIN_H);
+  update({ x: p.x, y: p.y });
+  win.show();
+  act('hello');
 }
 
 function createWindow() {
@@ -203,6 +234,7 @@ function buildMenu() {
       ],
     },
     { type: 'separator' },
+    { label: `🏠  Bring ${CAT_NAME} back to the corner`, click: () => bringBack() },
     { label: `🔄  Check for updates (v${app.getVersion()})`, click: () => checkForUpdatesNow() },
     { label: `Say bye to ${CAT_NAME} (quit)`, click: () => app.quit() },
   ]);
@@ -213,7 +245,7 @@ function createTray() {
   tray = new Tray(icon);
   tray.setToolTip(CAT_NAME);
   tray.on('click', () => {
-    if (!win.isVisible()) { clearTimeout(hideTimer); win.show(); act('hello'); }
+    if (!win.isVisible() || catIsLost()) bringBack();
     else tray.popUpContextMenu(buildMenu());
   });
   tray.on('right-click', () => tray.popUpContextMenu(buildMenu()));
@@ -298,8 +330,8 @@ function startChase() {
     catX += dir * 4.4;
     catX = Math.min(area.x + area.width - WIN_W / 2 - 75, Math.max(area.x - WIN_W / 2 + 75, catX));
     const catFront = catX + WIN_W / 2 + dir * 75;
-    win.setPosition(Math.round(catX), wy);
-    if (!mouseDone) mouseWin.setPosition(Math.round(mx), feetY);
+    win.setBounds({ x: Math.round(catX), y: wy, width: WIN_W, height: WIN_H });
+    if (!mouseDone) mouseWin.setBounds({ x: Math.round(mx), y: feetY, width: MOUSE_W, height: MOUSE_H });
     const reached = dir > 0 ? catFront >= mx : catFront <= mx + MOUSE_W;
     if (mouseDone && !caught && mouseWin.isVisible()) mouseWin.hide(); // escaped into a hole
     if ((caught && reached) || (mouseDone && (reached || t > 600)) || t > 900) endChase(caught && reached);
@@ -316,7 +348,8 @@ function endChase(caught) {
   }
   mouseWin = null;
   if (!win) return;
-  const [x, y] = win.getPosition();
+  const b = win.getBounds();
+  const { x, y } = placeCat(b.x, b.y);
   update({ x, y });
   win.webContents.send('action', 'caught', { caught });
 }
@@ -352,7 +385,8 @@ ipcMain.on('drag-move', () => {
 ipcMain.on('drag-end', () => {
   if (!win || !drag) return;
   drag = null;
-  const [x, y] = win.getPosition();
+  const b = win.getBounds();
+  const { x, y } = placeCat(b.x, b.y);
   update({ x, y });
 });
 
@@ -405,6 +439,16 @@ let lastMessage = '';
 let messageEtag = '';
 const MESSAGE_RAW_URL = 'https://raw.githubusercontent.com/OmZo4/coca-cat/main/message.txt';
 
+// Commands: /update, /mouse, /hello, /pet, /note. To send the same command
+// twice, add something after it (e.g. "/update 2").
+function runCommand(cmd) {
+  const name = cmd.split(/\s+/)[0];
+  if (name === 'update') {
+    if (app.isPackaged) autoUpdater.checkForUpdates().catch(() => {});
+  } else if (name === 'mouse') startChase();
+  else if (['hello', 'pet', 'feed', 'play', 'note'].includes(name)) act(name);
+}
+
 async function checkMessage(showAgain = false) {
   try {
     const headers = { Accept: 'application/vnd.github.raw', 'User-Agent': 'coca-cat' };
@@ -415,8 +459,16 @@ async function checkMessage(showAgain = false) {
     else res = await fetch(`${MESSAGE_RAW_URL}?t=${Date.now()}`, { cache: 'no-store' }); // rate limited: use the CDN copy
     if (!res.ok) return;
     const text = (await res.text()).trim();
-    lastMessage = text;
     if (!text) return;
+    // A message starting with "/" is a command for the cat, not shown to her.
+    if (text.startsWith('/')) {
+      if (text !== settings.seenCommand) {
+        update({ seenCommand: text });
+        runCommand(text.slice(1).trim().toLowerCase());
+      }
+      return;
+    }
+    lastMessage = text;
     if (showAgain || text !== settings.seenMessage) {
       update({ seenMessage: text });
       if (win) {
@@ -436,6 +488,20 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   setupUpdates();
+
+  // Safety net: if the cat ever ends up off screen or the wrong size
+  // (screen unplugged, resolution changed…), put her back.
+  setInterval(() => {
+    if (win && !drag && !chase && catIsLost()) {
+      const b = win.getBounds();
+      const p = placeCat(b.x, b.y);
+      update({ x: p.x, y: p.y });
+    }
+  }, 5000);
+  screen.on('display-removed', () => setTimeout(() => !chase && catIsLost() && bringBack(), 1000));
+  screen.on('display-metrics-changed', () => setTimeout(() => {
+    if (win && !chase && catIsLost()) { const b = win.getBounds(); placeCat(b.x, b.y); }
+  }, 1000));
   chaseLoop();
   setTimeout(() => checkMessage(), 20 * 1000);
   setInterval(() => checkMessage(), 90 * 1000);

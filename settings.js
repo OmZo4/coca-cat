@@ -9,6 +9,7 @@ const DEFAULTS = {
   sound: true,
   reminders: true,
   seenMessage: '',
+  seenCommand: '',
   x: null,
   y: null,
 };
