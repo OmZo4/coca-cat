@@ -7,6 +7,7 @@ const DEFAULTS = {
   alwaysOnTop: true,
   startWithWindows: true,
   sound: true,
+  reminders: true,
   x: null,
   y: null,
 };

@@ -22,8 +22,9 @@ She starts by herself every time Windows starts, and updates herself.
     - 📶 Fix my Wi-Fi / 🔊 Fix my sound
     - 💾 Save a copy of the Wi-Fi / sound driver (do this once while they work!)
     - 📂 Open the saved copies · 🔄 Open Windows Update
-  - Always on top · Start with Windows · Purr sounds (on/off)
+  - Always on top · Start with Windows · Reminders · Purr sounds (on/off)
   - Hide for a while · Quit
+- Reminds her to drink water (every 1h30, daytime) and to restart the PC when it's been on 3+ days.
 - If the internet drops, she tells you how to fix the Wi-Fi.
 - The tray icon (near the clock) brings her back if she's hidden.
 

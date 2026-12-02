@@ -2,6 +2,7 @@ const {
   app, BrowserWindow, Menu, Tray, ipcMain, screen, nativeImage,
 } = require('electron');
 const path = require('path');
+const os = require('os');
 const { autoUpdater } = require('electron-updater');
 const settingsStore = require('./settings');
 const drivers = require('./drivers');
@@ -174,6 +175,12 @@ function buildMenu() {
       click: (item) => { update({ startWithWindows: item.checked }); applyLoginItem(); },
     },
     {
+      label: 'Reminders (water, restart PC)',
+      type: 'checkbox',
+      checked: settings.reminders,
+      click: (item) => update({ reminders: item.checked }),
+    },
+    {
       label: 'Purr sounds',
       type: 'checkbox',
       checked: settings.sound,
@@ -201,6 +208,33 @@ function createTray() {
     else tray.popUpContextMenu(buildMenu());
   });
   tray.on('right-click', () => tray.popUpContextMenu(buildMenu()));
+}
+
+// ---- Gentle reminders: drink water, restart the PC ----
+const WATER_EVERY = 90 * 60 * 1000;         // every 1h30
+const RESTART_AFTER_DAYS = 3;               // PC on for more than 3 days
+const RESTART_NAG_EVERY = 6 * 60 * 60 * 1000;
+let lastWater = Date.now();
+let lastRestartNag = 0;
+
+function awakeHours() {
+  const h = new Date().getHours();
+  return h >= 9 && h < 23;
+}
+
+function reminders() {
+  if (!settings.reminders || !win || !win.isVisible() || busy) return;
+  const now = Date.now();
+  const uptimeDays = os.uptime() / 86400;
+  if (uptimeDays >= RESTART_AFTER_DAYS && now - lastRestartNag > RESTART_NAG_EVERY && awakeHours()) {
+    lastRestartNag = now;
+    say(`Your PC has been on for ${Math.floor(uptimeDays)} days 🥱 Restart it when you can, it helps the Wi-Fi and sound stay happy 💻💤`, 'talk', 15000);
+    return;
+  }
+  if (now - lastWater > WATER_EVERY && awakeHours()) {
+    lastWater = now;
+    say(['Time for some water! 💧🐾', 'Drink a little water for me, okay? 💧💕', 'Hydration check! 💧 I had mine 😸'][Math.floor(Math.random() * 3)], 'happy', 10000);
+  }
 }
 
 // ---- IPC from the cat window ----
@@ -256,6 +290,9 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   setupUpdates();
+
+  lastRestartNag = Date.now() - RESTART_NAG_EVERY + 2 * 60 * 1000; // first check ~2 min after start
+  setInterval(reminders, 60 * 1000);
 
   // First days: gently offer to save the Wi-Fi driver while it still works.
   setTimeout(() => {
