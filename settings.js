@@ -8,6 +8,7 @@ const DEFAULTS = {
   startWithWindows: true,
   sound: true,
   reminders: true,
+  seenMessage: '',
   x: null,
   y: null,
 };

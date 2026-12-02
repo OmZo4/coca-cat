@@ -238,6 +238,16 @@
       meow();
       backToIdle(1100);
     },
+    message(data) {
+      if (mode === 'sleep') setClasses();
+      mode = 'idle';
+      clearTimeout(modeTimer);
+      setClasses('hello', 'happy');
+      meow();
+      say(`💌 A message for you:\n${data.text}`, { ms: 60000, note: true });
+      float('💗', '', 6, 50);
+      backToIdle(3000);
+    },
     // messages from the main process (driver helper etc.)
     say(data) {
       if (mode === 'sleep') { mode = 'idle'; setClasses(); }

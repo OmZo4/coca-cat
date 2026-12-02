@@ -23,12 +23,19 @@ She starts by herself every time Windows starts, and updates herself.
     - 💾 Save a copy of the Wi-Fi / sound driver (do this once while they work!)
     - 📂 Open the saved copies · 🔄 Open Windows Update
   - Always on top · Start with Windows · Reminders · Purr sounds (on/off)
-  - Hide for a while · Quit
+  - Read his last message again · Hide for a while · Check for updates · Quit
 - Reminds her to drink water (every 1h30, daytime) and to restart the PC when it's been on 3+ days.
 - If the internet drops, she tells you how to fix the Wi-Fi.
 - The tray icon (near the clock) brings her back if she's hidden.
 
 Driver copies are saved only on that PC, in `Documents\Coca Cat\Driver backups`.
+
+## Sending her a message 💌
+
+Edit [`message.txt`](message.txt) on GitHub (works from the phone: open the file →
+pencil icon → write → **Commit changes**). Within a few minutes the cat pops it up
+on her screen. She can see it again from the menu ("Read his last message again").
+Note: the repo is public, so anyone who finds it could read the message.
 
 ## Sending her an update
 

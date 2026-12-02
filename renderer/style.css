@@ -137,6 +137,7 @@ body.dragging #hit { cursor: grabbing; }
   border: 9px solid transparent; border-top-color: #ffb3c9; border-bottom: 0;
   transform: translateX(-50%);
 }
+.bubble { white-space: pre-line; max-height: 92px; overflow-y: auto; }
 .bubble.note { font-family: "Segoe Print", "Comic Sans MS", cursive; font-size: 14.5px; background: #fffdf4; border-color: #f3c6a5; }
 @keyframes pop-b { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 

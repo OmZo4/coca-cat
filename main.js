@@ -187,6 +187,11 @@ function buildMenu() {
       click: (item) => update({ sound: item.checked }),
     },
     {
+      label: '💌  Read his last message again',
+      enabled: !!(lastMessage || settings.seenMessage),
+      click: () => checkMessage(true),
+    },
+    {
       label: 'Hide for a while',
       submenu: [
         { label: '15 minutes', click: () => hideFor(15) },
@@ -195,6 +200,7 @@ function buildMenu() {
       ],
     },
     { type: 'separator' },
+    { label: `🔄  Check for updates (v${app.getVersion()})`, click: () => checkForUpdatesNow() },
     { label: `Say bye to ${CAT_NAME} (quit)`, click: () => app.quit() },
   ]);
 }
@@ -269,18 +275,61 @@ ipcMain.on('open-menu', () => {
 });
 
 // ---- Auto update from GitHub releases ----
+let manualCheck = false;
 function setupUpdates() {
-  if (!app.isPackaged) return;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-available', (info) => {
+    say(`Ooh, a new version of me (${info.version})! Downloading it… 🎁`, 'happy', 8000);
+  });
+  autoUpdater.on('update-not-available', () => {
+    if (manualCheck) say(`I'm already the newest me (v${app.getVersion()}) ✨`, 'happy', 6000);
+    manualCheck = false;
+  });
   autoUpdater.on('update-downloaded', () => {
+    say('New me is ready! Restarting in 5 seconds… 🔄', 'happy', 6000);
     // Install quietly and bring the cat right back.
     setTimeout(() => autoUpdater.quitAndInstall(true, true), 5000);
   });
-  autoUpdater.on('error', (err) => console.error('Update error', err));
+  autoUpdater.on('error', (err) => {
+    console.error('Update error', err);
+    if (manualCheck) say('I couldn\'t check for updates right now 😿 Is the internet on?', 'sad', 8000);
+    manualCheck = false;
+  });
+  if (!app.isPackaged) return;
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   setTimeout(check, 10 * 1000);
   setInterval(check, 3 * 60 * 60 * 1000);
+}
+
+function checkForUpdatesNow() {
+  if (!app.isPackaged) { say('Updates only work in the installed app 🐾'); return; }
+  manualCheck = true;
+  say('Let me check for a new version… 🔍', 'work', 15000);
+  autoUpdater.checkForUpdates().catch(() => {});
+}
+
+// ---- Messages from him: the cat reads message.txt from the GitHub repo ----
+const MESSAGE_URL = 'https://raw.githubusercontent.com/OmZo4/coca-cat/main/message.txt';
+let lastMessage = '';
+
+async function checkMessage(showAgain = false) {
+  try {
+    const res = await fetch(`${MESSAGE_URL}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const text = (await res.text()).trim();
+    lastMessage = text;
+    if (!text) return;
+    if (showAgain || text !== settings.seenMessage) {
+      update({ seenMessage: text });
+      if (win) {
+        if (!win.isVisible()) win.show();
+        win.webContents.send('action', 'message', { text });
+      }
+    }
+  } catch {
+    /* offline, try again later */
+  }
 }
 
 app.whenReady().then(() => {
@@ -290,6 +339,8 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   setupUpdates();
+  setTimeout(() => checkMessage(), 20 * 1000);
+  setInterval(() => checkMessage(), 3 * 60 * 1000);
 
   lastRestartNag = Date.now() - RESTART_NAG_EVERY + 2 * 60 * 1000; // first check ~2 min after start
   setInterval(reminders, 60 * 1000);

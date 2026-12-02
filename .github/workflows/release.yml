@@ -6,6 +6,9 @@ name: Build and release
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - message.txt
+      - README.md
   workflow_dispatch:
 
 permissions:
