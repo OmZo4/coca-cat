@@ -310,12 +310,22 @@ function checkForUpdatesNow() {
 }
 
 // ---- Messages from him: the cat reads message.txt from the GitHub repo ----
-const MESSAGE_URL = 'https://raw.githubusercontent.com/OmZo4/coca-cat/main/message.txt';
+// The GitHub API is used (not raw.githubusercontent.com) because the raw CDN
+// can keep serving an old copy for ~5 minutes. The ETag makes repeat checks
+// free against GitHub's hourly limit when nothing changed.
+const MESSAGE_URL = 'https://api.github.com/repos/OmZo4/coca-cat/contents/message.txt?ref=main';
 let lastMessage = '';
+let messageEtag = '';
+const MESSAGE_RAW_URL = 'https://raw.githubusercontent.com/OmZo4/coca-cat/main/message.txt';
 
 async function checkMessage(showAgain = false) {
   try {
-    const res = await fetch(`${MESSAGE_URL}?t=${Date.now()}`, { cache: 'no-store' });
+    const headers = { Accept: 'application/vnd.github.raw', 'User-Agent': 'coca-cat' };
+    if (messageEtag && !showAgain) headers['If-None-Match'] = messageEtag;
+    let res = await fetch(MESSAGE_URL, { headers, cache: 'no-store' });
+    if (res.status === 304) return;
+    if (res.ok) messageEtag = res.headers.get('etag') || '';
+    else res = await fetch(`${MESSAGE_RAW_URL}?t=${Date.now()}`, { cache: 'no-store' }); // rate limited: use the CDN copy
     if (!res.ok) return;
     const text = (await res.text()).trim();
     lastMessage = text;
@@ -340,7 +350,7 @@ app.whenReady().then(() => {
   createTray();
   setupUpdates();
   setTimeout(() => checkMessage(), 20 * 1000);
-  setInterval(() => checkMessage(), 3 * 60 * 1000);
+  setInterval(() => checkMessage(), 90 * 1000);
 
   lastRestartNag = Date.now() - RESTART_NAG_EVERY + 2 * 60 * 1000; // first check ~2 min after start
   setInterval(reminders, 60 * 1000);
