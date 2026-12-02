@@ -12,6 +12,33 @@
   const fx = document.getElementById('fx');
   const bowl = document.getElementById('bowl');
   const toy = document.getElementById('toy');
+  const sprite = document.getElementById('sprite');
+
+  // ---------- poses (pictures) ----------
+  const IDLE = 'sit2';
+  let currentPose = '';
+  // preload every picture so switching is instant
+  Object.keys(window.SPRITES).forEach((n) => { const i = new Image(); i.src = `sprites/${n}.png`; });
+  function pose(name) {
+    const size = window.SPRITES[name];
+    if (!size || name === currentPose) return;
+    currentPose = name;
+    sprite.src = `sprites/${name}.png`;
+    sprite.style.width = `${size[0]}px`;
+    sprite.style.height = `${size[1]}px`;
+    // clickable area follows the picture
+    Object.assign(hit.style, {
+      left: `${(250 - size[0]) / 2 + 8}px`, width: `${size[0] - 16}px`,
+      height: `${size[1] - 6}px`, bottom: '0', top: 'auto', right: 'auto',
+    });
+  }
+  let poseTimers = [];
+  function poses(list, every) {
+    // play a little sequence of pictures: ['a','b',...] every N ms
+    poseTimers.forEach(clearTimeout);
+    poseTimers = list.map((n, i) => setTimeout(() => pose(n), i * every));
+  }
+  pose(IDLE);
 
   let settings = { sound: true, name: 'Coca' };
   let mode = 'idle'; // idle | pet | feed | play | sleep
@@ -49,7 +76,7 @@
       dragging = true;
       document.body.classList.add('dragging');
     }
-    if (dragging) api.dragMove();
+    if (dragging) { if (currentPose !== 'jump') pose('jump'); api.dragMove(); }
   });
   window.addEventListener('mouseup', () => {
     if (!down) return;
@@ -59,7 +86,7 @@
     api.dragEnd();
     down = null;
     if (!wasDrag && mode !== 'run') api.openMenu();
-    else blinkOnce();
+    else if (wasDrag) { if (mode === 'sleep') pose('sleep'); else { pose('shock2'); backToIdle(900); } }
   });
   hit.addEventListener('contextmenu', (e) => e.preventDefault());
   bubble.addEventListener('click', () => hideBubble());
@@ -99,15 +126,17 @@
   function hideBubble() { bubble.classList.add('hidden'); }
 
   function blinkOnce() {
-    if (mode === 'sleep' || mode === 'pet') return;
-    cat.classList.add('blink');
-    setTimeout(() => cat.classList.remove('blink'), 140);
+    if (mode !== 'idle' || currentPose !== IDLE) return;
+    pose('content2');
+    setTimeout(() => { if (mode === 'idle' && currentPose === 'content2') pose(IDLE); }, 170);
   }
 
   function backToIdle(after) {
     clearTimeout(modeTimer);
     modeTimer = setTimeout(() => {
       mode = 'idle';
+      poseTimers.forEach(clearTimeout);
+      pose(IDLE);
       setClasses();
       bowl.classList.add('hidden');
       toy.classList.add('hidden');
@@ -182,6 +211,7 @@
     pet() {
       mode = 'pet';
       setClasses('happy', 'petting');
+      poses(['love', 'content', 'love', 'content'], 1100);
       float('💗', '', 6, 50);
       say(pick(['purrrrr 💕', 'mmm more pets 🥰', 'I love you 💗', 'right there!! 😽']), { ms: 3500 });
       startPurr(4.5);
@@ -190,12 +220,14 @@
     feed() {
       mode = 'feed';
       setClasses('eating');
+      poses(['tongue'], 0);
       bowl.classList.remove('hidden');
       say(pick(['nom nom nom 🐟', 'yummy!! 😋', 'thank youuu 🍣']), { ms: 3000 });
       clearTimeout(modeTimer);
       modeTimer = setTimeout(() => {
         bowl.classList.add('hidden');
         setClasses('licking', 'happy');
+        poses(['groom', 'content2'], 1300);
         float('✨', '', 3);
         backToIdle(2200);
       }, 4200);
@@ -203,6 +235,7 @@
     play() {
       mode = 'play';
       setClasses('playing', 'big-pupils');
+      poses(['bow', 'jump', 'swipe', 'pawheart', 'roll', 'crouch', 'jump', 'swipe'], 850);
       toy.classList.remove('hidden');
       say(pick(['GET THE BALL! 🧶', 'hehe catch me!', 'zoomies!! 💨']), { ms: 2500 });
       meow();
@@ -214,39 +247,46 @@
       bowl.classList.add('hidden');
       toy.classList.add('hidden');
       mode = 'sleep';
+      poseTimers.forEach(clearTimeout);
+      pose('sleep');
       setClasses('sleeping');
       hideBubble();
     },
     wake() {
-      mode = 'idle';
-      setClasses('hello');
+      mode = 'wake';
+      setClasses();
+      poses(['stretch', 'wink'], 1500);
       say(pick(['*yaaawn* good nap 😸', 'I dreamed about you 💭💕']), { ms: 3500 });
       meow();
-      backToIdle(1100);
+      backToIdle(3000);
     },
     note() {
       if (mode === 'sleep') setClasses();
-      mode = 'idle';
+      mode = 'note';
       say(pick(window.LOVE_NOTES), { ms: 9000, note: true });
       float('💌', '', 1, 10);
-      cat.classList.add('happy');
-      backToIdle(2500);
+      poses(['wave2', 'love'], 1200);
+      backToIdle(4000);
     },
     hello() {
+      mode = 'hello';
       setClasses('hello');
+      poses(['wave'], 0);
       say(`hi! it's me, ${settings.name} 🐾`, { ms: 3000 });
       meow();
-      backToIdle(1100);
+      backToIdle(2200);
     },
     message(data) {
       if (mode === 'sleep') setClasses();
       mode = 'idle';
       clearTimeout(modeTimer);
+      mode = 'message';
       setClasses('hello', 'happy');
+      poses(['shock', 'love'], 1100);
       meow();
       say(`💌 A message for you:\n${data.text}`, { ms: 60000, note: true });
       float('💗', '', 6, 50);
-      backToIdle(3000);
+      backToIdle(5000);
     },
     run(data) {
       clearTimeout(modeTimer);
@@ -256,16 +296,21 @@
       toy.classList.add('hidden');
       mode = 'run';
       setClasses('running', data.dir === 'left' ? 'left' : 'right');
+      const steps = [];
+      for (let i = 0; i < 120; i++) steps.push(i % 2 ? 'walk2' : 'walk1');
+      poses(steps, 150);
     },
     caught(data) {
-      mode = 'idle';
+      mode = 'caught';
       if (data.caught) {
-        setClasses('happy', 'hello');
+        setClasses('hello');
+        poses(['caught', 'love'], 2200);
         say(pick(['Got it!! 😼 …then let it go, I\'m a nice cat 🐭💕', 'CAUGHT IT! *boop* okay you can go 🐭', 'I got the mouse for you!! 😸🐭']), { ms: 5000 });
         float('✨', '', 4);
         meow();
       } else {
-        setClasses('big-pupils');
+        setClasses();
+        poses(['grumpy', 'tilt'], 2200);
         say(pick(['It got away 😾 next time…', 'Hmph. It was too fast 🐭💨', 'I let it win this time 😼']), { ms: 4500 });
       }
       backToIdle(3000);
@@ -274,8 +319,9 @@
     say(data) {
       if (mode === 'sleep') { mode = 'idle'; setClasses(); }
       say(data.text, { ms: data.ms || 7000 });
-      if (data.mood === 'happy') { cat.classList.add('happy'); float('💖', '', 4); backToIdle(3000); }
-      if (data.mood === 'sad') { cat.classList.add('big-pupils'); backToIdle(4000); }
+      if (data.mood === 'happy') { mode = 'mood'; poses(['love'], 0); float('💖', '', 4); backToIdle(3000); }
+      if (data.mood === 'sad') { mode = 'mood'; poses(['shock2'], 0); backToIdle(4000); }
+      if (data.mood === 'work') { mode = 'mood'; poses(['think'], 0); backToIdle(Math.min(data.ms || 7000, 15000)); }
     },
   };
 
@@ -300,7 +346,11 @@
   })();
   (function tiltLoop() {
     setTimeout(() => {
-      if (mode === 'idle') { cat.classList.add('tilt'); setTimeout(() => cat.classList.remove('tilt'), 1800); }
+      if (mode === 'idle') {
+        const p = pick(['tilt', 'lookup', 'wink', 'tilt2', 'think']);
+        pose(p);
+        setTimeout(() => { if (mode === 'idle' && currentPose === p) pose(IDLE); }, 2500);
+      }
       tiltLoop();
     }, rand(15000, 40000));
   })();

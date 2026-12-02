@@ -343,8 +343,7 @@ function endChase(caught) {
   chase = null;
   if (mouseWin && !mouseWin.isDestroyed()) {
     const m = mouseWin;
-    if (caught) setTimeout(() => !m.isDestroyed() && m.close(), 1500);
-    else m.close();
+    m.close(); // when caught, the cat's own picture holds the mouse
   }
   mouseWin = null;
   if (!win) return;
