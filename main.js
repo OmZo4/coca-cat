@@ -31,10 +31,11 @@ app.on('second-instance', () => {
 // Keep the whole cat on a screen. The cat sits in the bottom 200px of the
 // window, centered, about 190px wide; the space above is for speech bubbles.
 function clampToScreen(x, y) {
-  const area = screen.getDisplayNearestPoint({ x: x + WIN_W / 2, y: y + WIN_H - 100 }).workArea;
+  // Whole screen (not just above the taskbar), so she can sit on the taskbar.
+  const area = screen.getDisplayNearestPoint({ x: x + WIN_W / 2, y: y + WIN_H - 100 }).bounds;
   return {
-    x: Math.round(Math.min(Math.max(x, area.x - 35), area.x + area.width - WIN_W + 35)),
-    y: Math.round(Math.min(Math.max(y, area.y - 100), area.y + area.height - WIN_H)),
+    x: Math.round(Math.min(Math.max(x, area.x - 60), area.x + area.width - WIN_W + 60)),
+    y: Math.round(Math.min(Math.max(y, area.y - 100), area.y + area.height - WIN_H + 8)),
   };
 }
 
