@@ -1,0 +1,39 @@
+name: Build and release
+
+# Every push to main builds the Windows installer. If the version in
+# package.json is new, a GitHub release is created and every installed
+# cat updates itself within a few hours.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Is this a new version?
+        id: ver
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if gh release view "v$v" >/dev/null 2>&1; then echo "new=false" >> $GITHUB_OUTPUT; else echo "new=true" >> $GITHUB_OUTPUT; fi
+      - run: npm ci
+      - name: Build installer and publish release
+        if: steps.ver.outputs.new == 'true'
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Just build (version already released)
+        if: steps.ver.outputs.new != 'true'
+        run: npx electron-builder --win --publish never

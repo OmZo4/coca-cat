@@ -1,0 +1,44 @@
+# 🐾 Coca Cat
+
+A little Siamese cat that lives on your Windows desktop.
+
+## Install (on her PC)
+
+1. Download **`Install Coca Cat.bat`** (or the `Coca-Cat-Setup-x.y.z.exe` from the
+   [latest release](https://github.com/OmZo4/coca-cat/releases/latest)).
+2. Double-click it.
+3. If Windows shows a blue box saying **"Windows protected your PC"**, click
+   **More info** → **Run anyway**. (It says this for any app that isn't from a big company.)
+4. Coca appears at the bottom right of the screen. That's it! 💕
+
+She starts by herself every time Windows starts, and updates herself.
+
+## What she does
+
+- **Drag her** anywhere with the mouse.
+- **Click her** to open her menu:
+  - 🐾 Pet her (she purrs) · 🐟 Feed her · 🧶 Play · 💤 Nap · 💌 A little note
+  - 🛠️ **Help me with my PC**
+    - 📶 Fix my Wi-Fi / 🔊 Fix my sound
+    - 💾 Save a copy of the Wi-Fi / sound driver (do this once while they work!)
+    - 📂 Open the saved copies · 🔄 Open Windows Update
+  - Always on top · Start with Windows · Purr sounds (on/off)
+  - Hide for a while · Quit
+- If the internet drops, she tells you how to fix the Wi-Fi.
+- The tray icon (near the clock) brings her back if she's hidden.
+
+Driver copies are saved only on that PC, in `Documents\Coca Cat\Driver backups`.
+
+## Sending her an update
+
+1. Change what you want (love notes are in `renderer/notes.js`).
+2. Bump `"version"` in `package.json` (e.g. `1.0.0` → `1.0.1`).
+3. Push to `main`. GitHub builds a new release, and her cat updates itself
+   within a few hours (or the next time her PC starts).
+
+## Develop
+
+```
+npm install
+npm start
+```

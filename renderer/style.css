@@ -1,0 +1,155 @@
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+#stage {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 200px;
+}
+
+.cat {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 190px;
+  height: 190px;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+}
+.cat svg { display: block; overflow: visible; }
+
+#hit {
+  position: absolute;
+  left: 30px; right: 30px; top: 18px; bottom: 0;
+  border-radius: 45% 45% 30% 30%;
+  cursor: grab;
+}
+body.dragging #hit { cursor: grabbing; }
+
+/* ---------- idle life ---------- */
+#body-g { transform-origin: 100px 186px; animation: breathe 3.6s ease-in-out infinite; }
+#head-g { transform-origin: 100px 120px; transition: transform .4s ease; }
+#tail   { transform-origin: 140px 178px; animation: tail 4s ease-in-out infinite; }
+#earL   { transform-origin: 70px 60px; }
+#earR   { transform-origin: 130px 60px; }
+.twitch-l #earL { animation: twitch .35s ease 2; }
+.twitch-r #earR { animation: twitch .35s ease 2; }
+
+@keyframes breathe { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.025); } }
+@keyframes tail { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-12deg); } }
+@keyframes twitch { 50% { transform: rotate(-10deg); } }
+
+/* eyes */
+#eyes .eye-happy, #eyes .eye-sleep { display: none; }
+.eye-open { transform-origin: 100px 84px; transition: transform .08s; }
+.blink .eye-open { transform: scaleY(.08); }
+.happy .eye-open, .sleeping .eye-open { display: none; }
+.happy #eyes .eye-happy { display: block; }
+.sleeping #eyes .eye-sleep { display: block; }
+.pupil { transition: transform .3s; transform-box: fill-box; transform-origin: center; }
+.big-pupils .pupil { transform: scale(1.35, 1.2); }
+
+#tongue { display: none; }
+.licking #tongue { display: block; }
+.happy #blush { opacity: 1; transition: opacity .3s; }
+
+/* pet: head tilts and leans into the hand */
+.petting #head-g { animation: nuzzle 1s ease-in-out infinite; }
+@keyframes nuzzle { 0%,100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg) translateY(2px); } }
+
+/* sleeping: curl down a bit, slow breathing */
+.sleeping { transform: translateX(-50%) scaleY(.94); transition: transform .6s; }
+.sleeping #body-g { animation-duration: 6s; }
+.sleeping #tail { animation: none; transform: rotate(-30deg); transition: transform 1s; }
+.sleeping #head-g { transform: translateY(8px) rotate(-4deg); }
+
+/* eating */
+.eating #head-g { animation: eat .45s ease-in-out infinite; }
+@keyframes eat { 0%,100% { transform: translateY(14px) rotate(2deg); } 50% { transform: translateY(20px) rotate(-2deg); } }
+
+/* playing */
+.playing { animation: pounce 1.2s ease-in-out infinite; }
+@keyframes pounce {
+  0%,100% { transform: translateX(-50%) translateY(0) scaleY(1); }
+  20% { transform: translateX(-50%) translateY(0) scaleY(.9); }
+  45% { transform: translateX(-50%) translateY(-26px) scaleY(1.05); }
+  70% { transform: translateX(-50%) translateY(0) scaleY(.95); }
+}
+.playing #pawR { animation: swipe .6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes swipe { 50% { transform: translate(14px, -30px); } }
+
+.hello { animation: hop .5s ease 2; }
+@keyframes hop { 50% { transform: translateX(-50%) translateY(-14px); } }
+
+/* ---------- props ---------- */
+.hidden { display: none !important; }
+
+.bowl {
+  position: absolute; left: 50%; bottom: -2px; width: 74px;
+  transform: translateX(-50%); z-index: 3;
+  animation: pop .3s ease;
+}
+.toy {
+  position: absolute; bottom: 0; left: 50%; width: 30px; height: 30px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff9ec0, #e0457b);
+  box-shadow: inset -3px -3px 0 rgba(0,0,0,.15);
+  z-index: 3;
+  animation: roll 2.4s ease-in-out infinite;
+}
+.toy::after {
+  content: ""; position: absolute; inset: 4px; border-radius: 50%;
+  border: 2px dashed rgba(255,255,255,.7);
+}
+@keyframes roll {
+  0%   { transform: translate(-110px, 0) rotate(0); }
+  25%  { transform: translate(-10px, -50px) rotate(180deg); }
+  50%  { transform: translate(80px, 0) rotate(360deg); }
+  75%  { transform: translate(-10px, -40px) rotate(540deg); }
+  100% { transform: translate(-110px, 0) rotate(720deg); }
+}
+@keyframes pop { from { transform: translateX(-50%) scale(.3); } to { transform: translateX(-50%) scale(1); } }
+
+/* ---------- speech bubble ---------- */
+.bubble {
+  position: absolute;
+  left: 10px; right: 10px; bottom: 196px;
+  padding: 10px 14px;
+  background: #fff7fa;
+  color: #5a2b3c;
+  border: 2px solid #ffb3c9;
+  border-radius: 16px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(120, 40, 70, .18);
+  animation: pop-b .25s ease;
+  z-index: 5;
+}
+.bubble::after {
+  content: ""; position: absolute; bottom: -10px; left: 50%;
+  border: 9px solid transparent; border-top-color: #ffb3c9; border-bottom: 0;
+  transform: translateX(-50%);
+}
+.bubble.note { font-family: "Segoe Print", "Comic Sans MS", cursive; font-size: 14.5px; background: #fffdf4; border-color: #f3c6a5; }
+@keyframes pop-b { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ---------- floating effects (hearts, Zzz, notes) ---------- */
+#fx { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.float {
+  position: absolute;
+  font-size: 20px;
+  animation: float-up 2.2s ease-out forwards;
+}
+@keyframes float-up {
+  0%   { transform: translate(0, 0) scale(.6); opacity: 0; }
+  15%  { opacity: 1; }
+  100% { transform: translate(var(--dx), -110px) scale(1.15); opacity: 0; }
+}
+.zzz { font-weight: 700; color: #7c86c9; font-size: 18px; animation-duration: 3s; }

@@ -1,0 +1,139 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="bubble" class="bubble hidden"><span id="bubble-text"></span></div>
+  <div id="fx"></div>
+
+  <div id="stage">
+    <div id="toy" class="toy hidden"></div>
+    <div id="bowl" class="bowl hidden">
+      <svg viewBox="0 0 60 30"><ellipse cx="30" cy="10" rx="26" ry="6" fill="#d98a5f"/><ellipse cx="30" cy="10" rx="20" ry="4" fill="#8a5a3c"/><circle cx="24" cy="8" r="3" fill="#c8794f"/><circle cx="33" cy="7" r="3.5" fill="#b86a42"/><circle cx="29" cy="10" r="3" fill="#a75d3a"/><path d="M4 10 Q8 28 30 28 Q52 28 56 10 Z" fill="#ff8fb1"/><path d="M14 18 l4 4 l4 -4" stroke="#fff" stroke-width="2" fill="none"/><text x="30" y="24" font-size="7" text-anchor="middle" fill="#fff" font-family="sans-serif">♥</text></svg>
+    </div>
+
+    <div id="cat" class="cat">
+      <svg id="cat-svg" viewBox="0 0 200 200" width="190" height="190">
+        <defs>
+          <radialGradient id="mask" cx="50%" cy="58%" r="55%">
+            <stop offset="0" stop-color="#2b1d17"/>
+            <stop offset="0.45" stop-color="#3d2a21" stop-opacity="0.97"/>
+            <stop offset="0.75" stop-color="#5b4334" stop-opacity="0.75"/>
+            <stop offset="1" stop-color="#7b5f4b" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#d9c8b0"/>
+            <stop offset="0.5" stop-color="#e9dcc8"/>
+            <stop offset="1" stop-color="#cdb99f"/>
+          </linearGradient>
+          <linearGradient id="head" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#8c705a"/>
+            <stop offset="0.4" stop-color="#b29a82"/>
+            <stop offset="1" stop-color="#cbb79e"/>
+          </linearGradient>
+          <linearGradient id="leg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#d8c7af"/>
+            <stop offset="0.45" stop-color="#9a7e67"/>
+            <stop offset="0.8" stop-color="#4a3429"/>
+            <stop offset="1" stop-color="#3a281f"/>
+          </linearGradient>
+          <linearGradient id="tailg" gradientUnits="userSpaceOnUse" x1="140" y1="180" x2="185" y2="95">
+            <stop offset="0" stop-color="#a88c74"/>
+            <stop offset="0.4" stop-color="#5a4033"/>
+            <stop offset="1" stop-color="#2e1f19"/>
+          </linearGradient>
+          <radialGradient id="eye" cx="45%" cy="40%" r="60%">
+            <stop offset="0" stop-color="#cfe6f5"/>
+            <stop offset="0.6" stop-color="#8db8d8"/>
+            <stop offset="1" stop-color="#4f7ea3"/>
+          </radialGradient>
+          <radialGradient id="chest" cx="50%" cy="30%" r="60%">
+            <stop offset="0" stop-color="#f6efe4"/>
+            <stop offset="1" stop-color="#f6efe4" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <!-- tail -->
+        <g id="tail">
+          <path d="M140 178 C 175 178, 190 150, 182 118 C 178 104, 170 98, 166 102"
+                fill="none" stroke="url(#tailg)" stroke-width="13" stroke-linecap="round"/>
+        </g>
+
+        <g id="body-g">
+          <!-- body -->
+          <path d="M52 186 C 44 150, 60 112, 100 110 C 140 112, 156 150, 148 186 Z" fill="url(#fur)"/>
+          <ellipse cx="100" cy="140" rx="30" ry="26" fill="url(#chest)"/>
+          <!-- fluffy chest strokes -->
+          <path d="M86 128 q4 6 0 12 M100 126 q4 7 0 14 M114 128 q4 6 0 12" stroke="#fffaf2" stroke-width="2" fill="none" opacity=".6" stroke-linecap="round"/>
+          <!-- front legs with dark Siamese paws -->
+          <rect x="70" y="140" width="22" height="50" rx="11" fill="url(#leg)"/>
+          <rect x="108" y="140" width="22" height="50" rx="11" fill="url(#leg)"/>
+          <ellipse id="pawL" cx="81" cy="188" rx="13" ry="7" fill="#33241c"/>
+          <ellipse id="pawR" cx="119" cy="188" rx="13" ry="7" fill="#33241c"/>
+        </g>
+
+        <g id="head-g">
+          <!-- ears -->
+          <g id="earL"><path d="M50 78 L58 22 L92 52 Z" fill="#2f2019"/><path d="M58 70 L62 34 L84 54 Z" fill="#5a3f33"/></g>
+          <g id="earR"><path d="M150 78 L142 22 L108 52 Z" fill="#2f2019"/><path d="M142 70 L138 34 L116 54 Z" fill="#5a3f33"/></g>
+          <!-- head -->
+          <ellipse cx="100" cy="84" rx="54" ry="46" fill="url(#head)"/>
+          <!-- cheek fluff -->
+          <path d="M48 92 l-8 6 l9 0 l-6 7 l10 -3 M152 92 l8 6 l-9 0 l6 7 l-10 -3" fill="#bca68d"/>
+          <!-- Siamese face mask -->
+          <ellipse cx="100" cy="92" rx="47" ry="42" fill="url(#mask)"/>
+
+          <!-- eyes -->
+          <g id="eyes">
+            <g class="eye-open">
+              <ellipse cx="78" cy="84" rx="12" ry="12.5" fill="#1d1410"/>
+              <ellipse cx="78" cy="84" rx="10.5" ry="11" fill="url(#eye)"/>
+              <ellipse class="pupil" cx="79" cy="85" rx="5.5" ry="7.5" fill="#120c0a"/>
+              <circle cx="75" cy="80" r="2.8" fill="#fff"/>
+              <circle cx="82" cy="89" r="1.2" fill="#fff" opacity=".8"/>
+
+              <ellipse cx="122" cy="84" rx="12" ry="12.5" fill="#1d1410"/>
+              <ellipse cx="122" cy="84" rx="10.5" ry="11" fill="url(#eye)"/>
+              <ellipse class="pupil" cx="121" cy="85" rx="5.5" ry="7.5" fill="#120c0a"/>
+              <circle cx="118" cy="80" r="2.8" fill="#fff"/>
+              <circle cx="125" cy="89" r="1.2" fill="#fff" opacity=".8"/>
+            </g>
+            <g class="eye-happy">
+              <path d="M67 86 Q78 74 89 86" stroke="#e6d6c0" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+              <path d="M111 86 Q122 74 133 86" stroke="#e6d6c0" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            </g>
+            <g class="eye-sleep">
+              <path d="M67 84 Q78 92 89 84" stroke="#e6d6c0" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <path d="M111 84 Q122 92 133 84" stroke="#e6d6c0" stroke-width="3" fill="none" stroke-linecap="round"/>
+            </g>
+          </g>
+
+          <!-- nose + mouth -->
+          <path d="M94 101 Q100 98 106 101 L100 108 Z" fill="#1a110d"/>
+          <path id="mouth" d="M100 108 Q100 114 94 115 M100 108 Q100 114 106 115" stroke="#1a110d" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+          <ellipse id="tongue" cx="100" cy="116" rx="3.5" ry="3" fill="#e88b9a"/>
+
+          <!-- whiskers -->
+          <g stroke="#fbf7f0" stroke-width="1" opacity=".9" stroke-linecap="round" fill="none">
+            <path d="M84 106 Q60 102 32 98"/><path d="M84 109 Q58 110 30 112"/><path d="M85 112 Q62 118 38 126"/>
+            <path d="M116 106 Q140 102 168 98"/><path d="M116 109 Q142 110 170 112"/><path d="M115 112 Q138 118 162 126"/>
+          </g>
+          <!-- blush -->
+          <g id="blush" opacity="0">
+            <ellipse cx="68" cy="100" rx="7" ry="4" fill="#ff7f9e" opacity=".55"/>
+            <ellipse cx="132" cy="100" rx="7" ry="4" fill="#ff7f9e" opacity=".55"/>
+          </g>
+        </g>
+      </svg>
+      <!-- invisible area that receives clicks -->
+      <div id="hit"></div>
+    </div>
+  </div>
+
+  <script src="notes.js"></script>
+  <script src="cat.js"></script>
+</body>
+</html>

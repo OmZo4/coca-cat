@@ -1,0 +1,11 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('catApp', {
+  dragStart: () => ipcRenderer.send('drag-start'),
+  dragMove: () => ipcRenderer.send('drag-move'),
+  dragEnd: () => ipcRenderer.send('drag-end'),
+  openMenu: () => ipcRenderer.send('open-menu'),
+  setClickThrough: (on) => ipcRenderer.send('click-through', on),
+  onAction: (fn) => ipcRenderer.on('action', (_e, name, data) => fn(name, data)),
+  onSettings: (fn) => ipcRenderer.on('settings', (_e, s) => fn(s)),
+});

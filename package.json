@@ -1,0 +1,53 @@
+{
+  "name": "coca-cat",
+  "productName": "Coca Cat",
+  "version": "1.0.0",
+  "description": "A little Siamese cat that lives on your desktop",
+  "main": "main.js",
+  "author": "ye",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.coca.cat",
+    "productName": "Coca Cat",
+    "files": [
+      "main.js",
+      "preload.js",
+      "settings.js",
+      "drivers.js",
+      "renderer/**/*",
+      "build/icon.png",
+      "build/tray.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Coca Cat"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "OmZo4",
+        "repo": "coca-cat",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
