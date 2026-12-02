@@ -17,7 +17,7 @@ She starts by herself every time Windows starts, and updates herself.
 
 - **Drag her** anywhere with the mouse.
 - **Click her** to open her menu:
-  - 🐾 Pet her (she purrs) · 🐟 Feed her · 🧶 Play · 💤 Nap · 💌 A little note
+  - 🐾 Pet her (she purrs) · 🐟 Feed her · 🧶 Play · 💤 Nap · 💌 A little note · 🐭 Catch the mouse
   - 🛠️ **Help me with my PC**
     - 📶 Fix my Wi-Fi / 🔊 Fix my sound
     - 💾 Save a copy of the Wi-Fi / sound driver (do this once while they work!)
@@ -25,6 +25,7 @@ She starts by herself every time Windows starts, and updates herself.
   - Always on top · Start with Windows · Reminders · Purr sounds (on/off)
   - Read his last message again · Hide for a while · Check for updates · Quit
 - Reminds her to drink water (every 1h30, daytime) and to restart the PC when it's been on 3+ days.
+- Every 20 to 60 minutes she spots a little mouse and chases it across the screen.
 - If the internet drops, she tells you how to fix the Wi-Fi.
 - The tray icon (near the clock) brings her back if she's hidden.
 

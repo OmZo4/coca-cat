@@ -16,7 +16,7 @@
     </div>
 
     <div id="cat" class="cat">
-      <svg id="cat-svg" viewBox="0 0 200 200" width="190" height="190">
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
         <defs>
           <radialGradient id="mask" cx="50%" cy="58%" r="55%">
             <stop offset="0" stop-color="#2b1d17"/>
@@ -55,6 +55,9 @@
             <stop offset="1" stop-color="#f6efe4" stop-opacity="0"/>
           </radialGradient>
         </defs>
+      </svg>
+      <svg id="cat-svg" viewBox="0 0 200 200" width="190" height="190">
+
 
         <!-- tail -->
         <g id="tail">
@@ -89,17 +92,19 @@
           <!-- eyes -->
           <g id="eyes">
             <g class="eye-open">
-              <ellipse cx="78" cy="84" rx="12" ry="12.5" fill="#1d1410"/>
-              <ellipse cx="78" cy="84" rx="10.5" ry="11" fill="url(#eye)"/>
-              <ellipse class="pupil" cx="79" cy="85" rx="5.5" ry="7.5" fill="#120c0a"/>
-              <circle cx="75" cy="80" r="2.8" fill="#fff"/>
-              <circle cx="82" cy="89" r="1.2" fill="#fff" opacity=".8"/>
+              <ellipse cx="77" cy="85" rx="14.5" ry="15" fill="#1d1410"/>
+              <ellipse cx="77" cy="85" rx="13" ry="13.5" fill="url(#eye)"/>
+              <ellipse class="pupil" cx="78" cy="86" rx="7.5" ry="9.5" fill="#120c0a"/>
+              <circle cx="72.5" cy="80" r="4" fill="#fff"/>
+              <circle cx="82" cy="91" r="1.8" fill="#fff" opacity=".85"/>
+              <circle cx="79" cy="78" r="1.1" fill="#fff" opacity=".9"/>
 
-              <ellipse cx="122" cy="84" rx="12" ry="12.5" fill="#1d1410"/>
-              <ellipse cx="122" cy="84" rx="10.5" ry="11" fill="url(#eye)"/>
-              <ellipse class="pupil" cx="121" cy="85" rx="5.5" ry="7.5" fill="#120c0a"/>
-              <circle cx="118" cy="80" r="2.8" fill="#fff"/>
-              <circle cx="125" cy="89" r="1.2" fill="#fff" opacity=".8"/>
+              <ellipse cx="123" cy="85" rx="14.5" ry="15" fill="#1d1410"/>
+              <ellipse cx="123" cy="85" rx="13" ry="13.5" fill="url(#eye)"/>
+              <ellipse class="pupil" cx="122" cy="86" rx="7.5" ry="9.5" fill="#120c0a"/>
+              <circle cx="117.5" cy="80" r="4" fill="#fff"/>
+              <circle cx="127" cy="91" r="1.8" fill="#fff" opacity=".85"/>
+              <circle cx="124" cy="78" r="1.1" fill="#fff" opacity=".9"/>
             </g>
             <g class="eye-happy">
               <path d="M67 86 Q78 74 89 86" stroke="#e6d6c0" stroke-width="3.5" fill="none" stroke-linecap="round"/>
@@ -112,8 +117,8 @@
           </g>
 
           <!-- nose + mouth -->
-          <path d="M94 101 Q100 98 106 101 L100 108 Z" fill="#1a110d"/>
-          <path id="mouth" d="M100 108 Q100 114 94 115 M100 108 Q100 114 106 115" stroke="#1a110d" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+          <path d="M93.5 101 Q100 97.5 106.5 101 Q104 105 100 108 Q96 105 93.5 101 Z" fill="#1a110d"/><ellipse cx="98" cy="101" rx="2" ry="1" fill="#6b5148" opacity=".7"/>
+          <path id="mouth" d="M100 108 Q100 115 94.5 114.5 Q91 114 91 111 M100 108 Q100 115 105.5 114.5 Q109 114 109 111" stroke="#1a110d" stroke-width="1.8" fill="none" stroke-linecap="round"/>
           <ellipse id="tongue" cx="100" cy="116" rx="3.5" ry="3" fill="#e88b9a"/>
 
           <!-- whiskers -->
@@ -122,9 +127,42 @@
             <path d="M116 106 Q140 102 168 98"/><path d="M116 109 Q142 110 170 112"/><path d="M115 112 Q138 118 162 126"/>
           </g>
           <!-- blush -->
-          <g id="blush" opacity="0">
+          <g id="blush">
             <ellipse cx="68" cy="100" rx="7" ry="4" fill="#ff7f9e" opacity=".55"/>
             <ellipse cx="132" cy="100" rx="7" ry="4" fill="#ff7f9e" opacity=".55"/>
+          </g>
+        </g>
+      </svg>
+
+      <svg id="run-svg" viewBox="0 0 200 200" width="190" height="190">
+        <g id="run-body">
+          <path id="run-tail" d="M48 128 C 28 124, 14 108, 16 88 C 17 80, 22 76, 26 78" fill="none" stroke="url(#tailg)" stroke-width="12" stroke-linecap="round"/>
+          <g class="rleg back a"><rect x="50" y="135" width="17" height="46" rx="8.5" fill="url(#leg)"/></g>
+          <g class="rleg front b"><rect x="124" y="135" width="17" height="46" rx="8.5" fill="url(#leg)"/></g>
+          <ellipse cx="95" cy="134" rx="56" ry="31" fill="url(#fur)"/>
+          <ellipse cx="122" cy="146" rx="22" ry="13" fill="#f3ebdf" opacity=".35"/>
+          <g class="rleg back b"><rect x="62" y="138" width="17" height="44" rx="8.5" fill="url(#leg)"/></g>
+          <g class="rleg front a"><rect x="136" y="138" width="17" height="44" rx="8.5" fill="url(#leg)"/></g>
+          <g id="run-head">
+            <path d="M126 92 L130 52 L156 80 Z" fill="#2f2019"/><path d="M131 86 L133 62 L150 80 Z" fill="#5a3f33"/>
+            <path d="M160 80 L178 50 L186 90 Z" fill="#2f2019"/><path d="M164 80 L177 60 L181 86 Z" fill="#5a3f33"/>
+            <ellipse cx="158" cy="106" rx="36" ry="32" fill="url(#head)"/>
+            <ellipse cx="164" cy="112" rx="29" ry="26" fill="url(#mask)"/>
+            <ellipse cx="150" cy="102" rx="10" ry="10.5" fill="#1d1410"/>
+            <ellipse cx="150" cy="102" rx="8.8" ry="9.3" fill="url(#eye)"/>
+            <ellipse cx="152" cy="103" rx="5" ry="6.5" fill="#120c0a"/>
+            <circle cx="147" cy="98" r="2.8" fill="#fff"/>
+            <ellipse cx="177" cy="102" rx="8" ry="9.5" fill="#1d1410"/>
+            <ellipse cx="177" cy="102" rx="6.8" ry="8.3" fill="url(#eye)"/>
+            <ellipse cx="179" cy="103" rx="4" ry="6" fill="#120c0a"/>
+            <circle cx="175" cy="98" r="2.3" fill="#fff"/>
+            <path d="M182 115 Q187 112 190 116 Q187 120 185 121 Z" fill="#1a110d"/>
+            <path d="M184 121 Q183 126 178 126" stroke="#1a110d" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+            <g stroke="#fbf7f0" stroke-width="1" opacity=".9" fill="none" stroke-linecap="round">
+              <path d="M176 120 Q195 116 208 112"/><path d="M176 123 Q196 124 207 126"/>
+              <path d="M150 118 Q134 116 124 114"/><path d="M150 121 Q134 124 126 128"/>
+            </g>
+            <ellipse cx="146" cy="117" rx="6" ry="3.5" fill="#ff7f9e" opacity=".45"/>
           </g>
         </g>
       </svg>

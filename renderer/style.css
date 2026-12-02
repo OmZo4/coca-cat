@@ -154,3 +154,23 @@ body.dragging #hit { cursor: grabbing; }
   100% { transform: translate(var(--dx), -110px) scale(1.15); opacity: 0; }
 }
 .zzz { font-weight: 700; color: #7c86c9; font-size: 18px; animation-duration: 3s; }
+
+/* ---------- extra cuteness ---------- */
+#blush { opacity: .45; transition: opacity .3s; }
+.tilt #head-g { transform: rotate(-9deg); }
+
+/* ---------- running after the mouse ---------- */
+#run-svg { display: none; }
+.running #cat-svg { display: none; }
+.running #run-svg { display: block; }
+.running.left #run-svg { transform: scaleX(-1); }
+#run-body { animation: gallop .32s ease-in-out infinite; transform-origin: 100px 180px; }
+@keyframes gallop { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-7px) rotate(-2deg); } }
+.rleg { transform-box: fill-box; transform-origin: 50% 10%; }
+.rleg.a { animation: legA .32s ease-in-out infinite; }
+.rleg.b { animation: legB .32s ease-in-out infinite; }
+@keyframes legA { 0%,100% { transform: rotate(32deg); } 50% { transform: rotate(-32deg); } }
+@keyframes legB { 0%,100% { transform: rotate(-32deg); } 50% { transform: rotate(32deg); } }
+#run-tail { animation: tailrun .32s ease-in-out infinite; transform-box: fill-box; transform-origin: 100% 100%; }
+@keyframes tailrun { 50% { transform: rotate(10deg); } }
+.running .bubble { display: none; }

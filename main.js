@@ -16,6 +16,8 @@ let tray = null;
 let settings = null;
 let sleeping = false;
 let drag = null; // { offX, offY }
+let chase = null; // running after the mouse
+let mouseWin = null;
 
 // Only ever run one cat.
 if (!app.requestSingleInstanceLock()) {
@@ -148,6 +150,7 @@ function buildMenu() {
       ? { label: '☀️  Wake her up', click: () => act('wake') }
       : { label: '💤  Nap time', click: () => act('sleep') },
     { label: '💌  A little note for you', click: () => act('note') },
+    { label: '🐭  Catch the mouse!', click: () => startChase() },
     { type: 'separator' },
     {
       label: '🛠️  Help me with my PC',
@@ -243,6 +246,89 @@ function reminders() {
   }
 }
 
+// ---- Chasing a little mouse across the screen ----
+const MOUSE_W = 56;
+const MOUSE_H = 36;
+
+function startChase() {
+  if (!win || chase || busy) return;
+  if (!win.isVisible()) win.show();
+  const [wx, wy] = win.getPosition();
+  const area = screen.getDisplayNearestPoint({ x: wx + WIN_W / 2, y: wy + WIN_H / 2 }).workArea;
+  const catCenter = wx + WIN_W / 2;
+  // run towards the side of the screen with more room
+  const dir = (catCenter - area.x) > (area.x + area.width - catCenter) ? -1 : 1;
+  const minX = area.x + 10;
+  const maxX = area.x + area.width - MOUSE_W - 10;
+  const room = dir > 0 ? maxX - catCenter : catCenter - minX;
+  const dist = Math.max(300, Math.min(room - 60, 450 + Math.random() * 700));
+  const feetY = wy + WIN_H - MOUSE_H + 2;
+
+  let mx = dir > 0 ? catCenter + 95 : catCenter - 95 - MOUSE_W;
+  const target = Math.min(maxX, Math.max(minX, mx + dir * dist));
+
+  mouseWin = new BrowserWindow({
+    width: MOUSE_W, height: MOUSE_H, x: Math.round(mx), y: feetY,
+    transparent: true, frame: false, resizable: false, focusable: false,
+    skipTaskbar: true, hasShadow: false, backgroundColor: '#00000000',
+    alwaysOnTop: settings.alwaysOnTop, show: false,
+    webPreferences: { contextIsolation: true, nodeIntegration: false },
+  });
+  mouseWin.setIgnoreMouseEvents(true);
+  if (settings.alwaysOnTop) mouseWin.setAlwaysOnTop(true, 'screen-saver');
+  mouseWin.loadFile(path.join(__dirname, 'renderer', 'mouse.html'), { hash: dir > 0 ? 'right' : 'left' });
+  mouseWin.once('ready-to-show', () => mouseWin && mouseWin.showInactive());
+
+  win.webContents.send('action', 'run', { dir: dir > 0 ? 'right' : 'left' });
+  const caught = Math.random() < 0.45;
+  let catX = wx;
+  let pause = 0;
+  let t = 0;
+  chase = setInterval(() => {
+    if (!win || !mouseWin || mouseWin.isDestroyed()) { endChase(false); return; }
+    t++;
+    // the mouse scurries with little stops, the cat runs a bit slower
+    if (pause > 0) pause--;
+    else {
+      mx += dir * 5.5;
+      if (Math.random() < 0.01) pause = 18;
+    }
+    if (dir > 0 ? mx >= target : mx <= target) mx = target;
+    const mouseDone = mx === target;
+    catX += dir * 4.4;
+    catX = Math.min(area.x + area.width - WIN_W / 2 - 75, Math.max(area.x - WIN_W / 2 + 75, catX));
+    const catFront = catX + WIN_W / 2 + dir * 75;
+    win.setPosition(Math.round(catX), wy);
+    if (!mouseDone) mouseWin.setPosition(Math.round(mx), feetY);
+    const reached = dir > 0 ? catFront >= mx : catFront <= mx + MOUSE_W;
+    if (mouseDone && !caught && mouseWin.isVisible()) mouseWin.hide(); // escaped into a hole
+    if ((caught && reached) || (mouseDone && (reached || t > 600)) || t > 900) endChase(caught && reached);
+  }, 16);
+}
+
+function endChase(caught) {
+  clearInterval(chase);
+  chase = null;
+  if (mouseWin && !mouseWin.isDestroyed()) {
+    const m = mouseWin;
+    if (caught) setTimeout(() => !m.isDestroyed() && m.close(), 1500);
+    else m.close();
+  }
+  mouseWin = null;
+  if (!win) return;
+  const [x, y] = win.getPosition();
+  update({ x, y });
+  win.webContents.send('action', 'caught', { caught });
+}
+
+// Every now and then she spots a mouse by herself.
+function chaseLoop() {
+  setTimeout(() => {
+    if (win && win.isVisible() && !sleeping && !drag && !busy) startChase();
+    chaseLoop();
+  }, (20 + Math.random() * 40) * 60 * 1000);
+}
+
 // ---- IPC from the cat window ----
 ipcMain.on('click-through', (_e, on) => {
   if (!win || drag) return;
@@ -251,6 +337,7 @@ ipcMain.on('click-through', (_e, on) => {
 
 ipcMain.on('drag-start', () => {
   if (!win) return;
+  if (chase) endChase(false);
   const p = screen.getCursorScreenPoint();
   const [wx, wy] = win.getPosition();
   drag = { offX: p.x - wx, offY: p.y - wy };
@@ -349,6 +436,7 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   setupUpdates();
+  chaseLoop();
   setTimeout(() => checkMessage(), 20 * 1000);
   setInterval(() => checkMessage(), 90 * 1000);
 

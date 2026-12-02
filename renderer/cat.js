@@ -58,7 +58,7 @@
     document.body.classList.remove('dragging');
     api.dragEnd();
     down = null;
-    if (!wasDrag) api.openMenu();
+    if (!wasDrag && mode !== 'run') api.openMenu();
     else blinkOnce();
   });
   hit.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -248,6 +248,28 @@
       float('💗', '', 6, 50);
       backToIdle(3000);
     },
+    run(data) {
+      clearTimeout(modeTimer);
+      stopPurr();
+      hideBubble();
+      bowl.classList.add('hidden');
+      toy.classList.add('hidden');
+      mode = 'run';
+      setClasses('running', data.dir === 'left' ? 'left' : 'right');
+    },
+    caught(data) {
+      mode = 'idle';
+      if (data.caught) {
+        setClasses('happy', 'hello');
+        say(pick(['Got it!! 😼 …then let it go, I\'m a nice cat 🐭💕', 'CAUGHT IT! *boop* okay you can go 🐭', 'I got the mouse for you!! 😸🐭']), { ms: 5000 });
+        float('✨', '', 4);
+        meow();
+      } else {
+        setClasses('big-pupils');
+        say(pick(['It got away 😾 next time…', 'Hmph. It was too fast 🐭💨', 'I let it win this time 😼']), { ms: 4500 });
+      }
+      backToIdle(3000);
+    },
     // messages from the main process (driver helper etc.)
     say(data) {
       if (mode === 'sleep') { mode = 'idle'; setClasses(); }
@@ -275,6 +297,12 @@
       }
       earLoop();
     }, rand(6000, 15000));
+  })();
+  (function tiltLoop() {
+    setTimeout(() => {
+      if (mode === 'idle') { cat.classList.add('tilt'); setTimeout(() => cat.classList.remove('tilt'), 1800); }
+      tiltLoop();
+    }, rand(15000, 40000));
   })();
   (function zzzLoop() {
     setTimeout(() => { if (mode === 'sleep') float('z', 'zzz', 1, 15); zzzLoop(); }, 1400);
