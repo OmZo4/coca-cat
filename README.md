@@ -19,7 +19,8 @@ She starts by herself every time Windows starts, and updates herself.
 - **Click her** to open her menu:
   - 🐾 Pet her (she purrs) · 🐟 Feed her · 🧶 Play · 💤 Nap · 💌 A little note · 🐭 Catch the mouse
   - 🛠️ **Help me with my PC**
-    - 📶 Fix my Wi-Fi / 🔊 Fix my sound
+    - 📶 Fix my Wi-Fi / 🔊 Fix my sound / 🖱️ Fix my touchpad
+    - 🌐 Download a driver from the internet (searches for this PC model's official driver)
     - 💾 Save a copy of the Wi-Fi / sound driver (do this once while they work!)
     - 📂 Open the saved copies · 🔄 Open Windows Update
   - Always on top · Start with Windows · Reminders · Purr sounds (on/off)

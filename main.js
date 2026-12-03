@@ -145,7 +145,7 @@ async function driverTask(kind, what) {
       const r = await drivers.fix(kind);
       if (r.cancelled) say('Okay, I\'ll leave it for now 🐾', 'talk');
       else if (r.ok) {
-        say(`All fixed I think! 💖 ${kind === 'wifi' ? 'Your Wi-Fi should come back in a few seconds.' : 'Try playing a sound.'}`, 'happy', 9000);
+        say(`All fixed I think! 💖 ${{ wifi: 'Your Wi-Fi should come back in a few seconds.', sound: 'Try playing a sound.', touchpad: 'Try moving your finger on the touchpad.' }[kind]}`, 'happy', 9000);
         if (!drivers.hasBackup(kind)) setTimeout(() => driverTask(kind, 'backup'), 12000);
       } else {
         say(`I tried my best but it's still not working 😿 Restarting the PC often helps. I'll open Windows Update so it can download the driver.`, 'sad', 14000);
@@ -189,9 +189,20 @@ function buildMenu() {
       submenu: [
         { label: '📶  Fix my Wi-Fi', click: () => driverTask('wifi', 'fix') },
         { label: '🔊  Fix my sound', click: () => driverTask('sound', 'fix') },
+        { label: '🖱️  Fix my touchpad', click: () => driverTask('touchpad', 'fix') },
         { type: 'separator' },
         { label: `💾  Save a copy of my Wi-Fi driver${drivers.hasBackup('wifi') ? ' (saved ✓)' : ''}`, click: () => driverTask('wifi', 'backup') },
         { label: `💾  Save a copy of my sound driver${drivers.hasBackup('sound') ? ' (saved ✓)' : ''}`, click: () => driverTask('sound', 'backup') },
+        { label: `💾  Save a copy of my touchpad driver${drivers.hasBackup('touchpad') ? ' (saved ✓)' : ''}`, click: () => driverTask('touchpad', 'backup') },
+        { type: 'separator' },
+        {
+          label: '🌐  Download a driver from the internet',
+          submenu: [
+            { label: '🖱️  Touchpad driver', click: () => { drivers.findOnline('touchpad'); say('I opened a search for your PC\'s touchpad driver 🔎 Pick the official site (HP, Lenovo, Asus, Dell…) and download the touchpad driver.', 'talk', 14000); } },
+            { label: '📶  Wi-Fi driver', click: () => { drivers.findOnline('wifi'); say('I opened a search for your PC\'s Wi-Fi driver 🔎 Pick the official site.', 'talk', 10000); } },
+            { label: '🔊  Sound driver', click: () => { drivers.findOnline('sound'); say('I opened a search for your PC\'s sound driver 🔎 Pick the official site.', 'talk', 10000); } },
+          ],
+        },
         { label: '📂  Open my driver copies', click: () => drivers.openBackups() },
         { label: '🔄  Open Windows Update', click: () => drivers.openWindowsUpdate() },
       ],

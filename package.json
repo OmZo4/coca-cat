@@ -1,7 +1,7 @@
 {
   "name": "coca-cat",
   "productName": "Coca Cat",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "A little Siamese cat that lives on your desktop",
   "main": "main.js",
   "author": "ye",

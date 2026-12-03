@@ -21,6 +21,12 @@ const KINDS = {
     classes: "'MEDIA','AudioEndpoint','AudioProcessingObject'",
     restartServices: "'AudioEndpointBuilder','Audiosrv'",
   },
+  touchpad: {
+    label: 'touchpad',
+    match: `(($_.DeviceClass -eq 'MOUSE' -or $_.DeviceClass -eq 'HIDCLASS') -and ($_.DeviceName -match 'Touch ?pad|Precision|Synaptics|ELAN|Alps|I2C HID|Clickpad'))`,
+    classes: "'Mouse','HIDClass'",
+    restartServices: "'TabletInputService','hidserv'",
+  },
 };
 
 function backupDir(kind) {
@@ -138,4 +144,17 @@ function openWindowsUpdate() {
   shell.openExternal('ms-settings:windowsupdate-optionalupdates');
 }
 
-module.exports = { KINDS, backup, fix, hasBackup, openBackups, openWindowsUpdate };
+// Opens a web search for this exact PC model's driver (e.g. "HP 15-dw touchpad driver").
+function findOnline(kind) {
+  const what = { wifi: 'wifi', sound: 'audio', touchpad: 'touchpad' }[kind] || kind;
+  if (process.platform !== 'win32') return;
+  execFile('powershell.exe', ['-NoProfile', '-Command',
+    '$c = Get-CimInstance Win32_ComputerSystem; "$($c.Manufacturer) $($c.Model)"'],
+  { windowsHide: true }, (err, out) => {
+    const model = err ? '' : String(out).replace(/\s+/g, ' ').trim();
+    const q = encodeURIComponent(`${model} ${what} driver download official`);
+    shell.openExternal(`https://www.google.com/search?q=${q}`);
+  });
+}
+
+module.exports = { KINDS, findOnline, backup, fix, hasBackup, openBackups, openWindowsUpdate };
