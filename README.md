@@ -40,7 +40,7 @@ on her screen. She can see it again from the menu ("Read his last message again"
 Note: the repo is public, so anyone who finds it could read the message.
 
 **Secret commands:** if the message starts with `/`, the cat doesn't show it, she does it:
-`/update` (update now), `/mouse` (chase a mouse), `/hello`, `/pet`, `/feed`, `/play`, `/note`.
+`/update` (update now), `/flower` (a big blooming flower for her 🌸), `/mouse` (chase a mouse), `/hello`, `/pet`, `/feed`, `/play`, `/note`.
 To send the same command again, add something after it, like `/update 2`.
 
 ## Sending her an update

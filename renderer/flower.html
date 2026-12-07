@@ -1,0 +1,295 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; cursor: pointer; }
+  canvas { position: fixed; inset: 0; }
+  #veil { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 55%, rgba(40,8,30,.55), rgba(10,2,12,.78)); opacity: 0; transition: opacity 1.6s ease; }
+  #text {
+    position: fixed; left: 0; right: 0; bottom: 5vh; text-align: center;
+    font-family: "Segoe Script", "Segoe Print", "Brush Script MT", cursive;
+    color: #ffe9f2; text-shadow: 0 0 18px rgba(255,120,170,.9), 0 0 40px rgba(255,80,140,.6);
+    opacity: 0; transform: translateY(14px); transition: opacity 2s ease, transform 2s ease;
+  }
+  #text .big { font-size: clamp(30px, 4.6vw, 64px); }
+  #text .small { font-size: clamp(16px, 1.8vw, 26px); margin-top: 10px; opacity: .9; }
+  #hint { position: fixed; right: 18px; bottom: 12px; color: rgba(255,230,240,.55); font: 13px "Segoe UI", sans-serif; opacity: 0; transition: opacity 1s; }
+  .show { opacity: 1 !important; transform: none !important; }
+</style>
+</head>
+<body>
+<div id="veil"></div>
+<canvas id="c"></canvas>
+<div id="text">
+  <div class="big">This flower is you 🌸</div>
+  <div class="small">rare, beautiful, and the reason everything blooms</div>
+</div>
+<div id="hint">click anywhere to close</div>
+<script>
+(() => {
+  const c = document.getElementById('c');
+  const g = c.getContext('2d');
+  let W, H, DPR;
+  function resize() {
+    DPR = window.devicePixelRatio || 1;
+    W = innerWidth; H = innerHeight;
+    c.width = W * DPR; c.height = H * DPR;
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resize(); addEventListener('resize', resize);
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const ease = (t) => 1 - Math.pow(1 - clamp(t), 3);
+  const easeBack = (t) => { t = clamp(t); const s = 1.4; return 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2); };
+
+  // ---- the flower (centered a little above middle) ----
+  const S = () => Math.min(W, H) / 1000;         // overall scale
+  const cx = () => W / 2;
+  const cy = () => H * 0.38;
+
+  // layers of petals: outer -> inner
+  const layers = [
+    { n: 9,  len: 250, wid: 0.62, start: 2.2, col: ['#ff9ec4', '#e0407e', '#7a1240'], rot: 0 },
+    { n: 8,  len: 205, wid: 0.66, start: 2.9, col: ['#ffb6d3', '#ef5c94', '#8d1a4d'], rot: 0.2 },
+    { n: 7,  len: 160, wid: 0.70, start: 3.6, col: ['#ffd0e2', '#f77aa9', '#a2275c'], rot: 0.45 },
+    { n: 6,  len: 115, wid: 0.75, start: 4.2, col: ['#ffe3ee', '#ff95bb', '#b8346b'], rot: 0.1 },
+    { n: 5,  len: 72,  wid: 0.85, start: 4.8, col: ['#fff2f7', '#ffb3cd', '#c9457a'], rot: 0.6 },
+  ];
+  layers.forEach((L) => {
+    L.petals = [];
+    for (let i = 0; i < L.n; i++) {
+      L.petals.push({
+        a: L.rot + (i / L.n) * Math.PI * 2 + rand(-0.06, 0.06),
+        len: L.len * rand(0.93, 1.05),
+        wid: L.wid * rand(0.92, 1.06),
+        delay: i * 0.07 + rand(0, 0.08),
+        curl: rand(-0.12, 0.12),
+      });
+    }
+  });
+
+  function petal(p, L, t, sway) {
+    const k = easeBack((t - L.start - p.delay) / 1.5);
+    if (k <= 0) return;
+    const s = S();
+    const len = p.len * s * k;
+    const w = len * p.wid;
+    g.save();
+    g.translate(cx(), cy());
+    g.rotate(p.a + sway * 0.015 + p.curl * (1 - k));
+    const grd = g.createLinearGradient(0, 0, 0, -len);
+    grd.addColorStop(0, L.col[2]);
+    grd.addColorStop(0.35, L.col[1]);
+    grd.addColorStop(1, L.col[0]);
+    g.fillStyle = grd;
+    g.shadowColor = 'rgba(255,90,150,.45)';
+    g.shadowBlur = 18 * s;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.bezierCurveTo(w * 0.75, -len * 0.18, w * 0.62, -len * 0.92, w * 0.08, -len);
+    g.quadraticCurveTo(0, -len * 0.9, -w * 0.08, -len);
+    g.bezierCurveTo(-w * 0.62, -len * 0.92, -w * 0.75, -len * 0.18, 0, 0);
+    g.fill();
+    // soft vein + rim light
+    g.shadowBlur = 0;
+    g.strokeStyle = 'rgba(255,235,245,.35)';
+    g.lineWidth = 1.4 * s;
+    g.beginPath(); g.moveTo(0, -len * 0.08); g.quadraticCurveTo(w * 0.05, -len * 0.5, 0, -len * 0.86); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.25)';
+    g.beginPath();
+    g.moveTo(w * 0.08, -len);
+    g.bezierCurveTo(w * 0.62, -len * 0.92, w * 0.75, -len * 0.18, 0, 0);
+    g.stroke();
+    g.restore();
+  }
+
+  function stem(t) {
+    const k = ease(t / 2.2);
+    if (k <= 0) return;
+    const s = S();
+    const x0 = cx(), y0 = H + 20, y1 = cy() + 30 * s;
+    const y = y0 + (y1 - y0) * k;
+    g.save();
+    g.lineCap = 'round';
+    const grd = g.createLinearGradient(0, y0, 0, y1);
+    grd.addColorStop(0, '#1f5a2c'); grd.addColorStop(1, '#4fae5e');
+    g.strokeStyle = grd; g.lineWidth = 14 * s;
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.bezierCurveTo(x0 - 60 * s, y0 - (y0 - y) * 0.35, x0 + 50 * s, y0 - (y0 - y) * 0.7, x0, y);
+    g.stroke();
+    // leaves
+    [[0.38, -1, 1.0], [0.58, 1, 1.1], [0.78, -1, 0.8]].forEach(([at, side, size], i) => {
+      const lk = ease((t - 0.8 - i * 0.35) / 1.1);
+      if (lk <= 0 || k < at) return;
+      const ly = y0 + (y1 - y0) * at;
+      g.save();
+      g.translate(x0 + side * 4 * s, ly);
+      g.rotate(side * (0.9 - 0.2 * lk));
+      g.scale(side * lk * size * s, lk * size * s);
+      const lg = g.createLinearGradient(0, 0, 120, 0);
+      lg.addColorStop(0, '#2f7d3c'); lg.addColorStop(1, '#7cd48a');
+      g.fillStyle = lg;
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(60, -38, 130, 0); g.quadraticCurveTo(60, 30, 0, 0); g.fill();
+      g.strokeStyle = 'rgba(220,255,220,.4)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(4, 0); g.quadraticCurveTo(60, -6, 120, 0); g.stroke();
+      g.restore();
+    });
+    g.restore();
+  }
+
+  function heart(t) {
+    // glowing golden heart at the center
+    const k = easeBack((t - 5.4) / 1.2);
+    if (k <= 0) return;
+    const s = S() * k * (1 + 0.06 * Math.sin(t * 3.2));
+    g.save();
+    g.translate(cx(), cy() + 4 * S());
+    g.scale(s, s);
+    const rg = g.createRadialGradient(0, -6, 2, 0, 0, 46);
+    rg.addColorStop(0, '#fffbe8'); rg.addColorStop(0.5, '#ffd36e'); rg.addColorStop(1, '#e8952f');
+    g.shadowColor = 'rgba(255,210,120,.95)'; g.shadowBlur = 40;
+    g.fillStyle = rg;
+    g.beginPath();
+    g.moveTo(0, 16);
+    g.bezierCurveTo(-34, -6, -22, -34, 0, -18);
+    g.bezierCurveTo(22, -34, 34, -6, 0, 16);
+    g.fill();
+    g.restore();
+  }
+
+  function glow(t) {
+    const k = ease((t - 4.6) / 2.5);
+    if (k <= 0) return;
+    const r = 420 * S() * (0.9 + 0.08 * Math.sin(t * 1.7));
+    const rg = g.createRadialGradient(cx(), cy(), 0, cx(), cy(), r);
+    rg.addColorStop(0, `rgba(255,170,210,${0.35 * k})`);
+    rg.addColorStop(0.5, `rgba(255,110,170,${0.14 * k})`);
+    rg.addColorStop(1, 'rgba(255,110,170,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, W, H);
+  }
+
+  // light rays
+  function rays(t) {
+    const k = ease((t - 5.4) / 2);
+    if (k <= 0) return;
+    g.save();
+    g.translate(cx(), cy());
+    g.rotate(t * 0.08);
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 14; i++) {
+      g.rotate(Math.PI * 2 / 14);
+      const len = Math.max(W, H) * 0.7;
+      const lg = g.createLinearGradient(0, 0, 0, -len);
+      lg.addColorStop(0, `rgba(255,220,240,${0.12 * k})`);
+      lg.addColorStop(1, 'rgba(255,220,240,0)');
+      g.fillStyle = lg;
+      g.beginPath(); g.moveTo(-14 * S(), 0); g.lineTo(0, -len); g.lineTo(14 * S(), 0); g.fill();
+    }
+    g.restore();
+  }
+
+  // particles: sparkles bursting from the flower, then petals raining
+  const sparks = [];
+  const falling = [];
+  let burstDone = false;
+  function burst() {
+    for (let i = 0; i < 220; i++) {
+      const a = rand(0, Math.PI * 2), v = rand(2, 11);
+      sparks.push({ x: cx(), y: cy(), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life: rand(60, 140), age: 0,
+        hue: rand(320, 360 + 50) % 360, size: rand(1.5, 4.5), heart: Math.random() < 0.18 });
+    }
+  }
+  function drawHeart(x, y, r, col) {
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(x, y + r * 0.9);
+    g.bezierCurveTo(x - r * 2, y - r * 0.3, x - r * 1.1, y - r * 1.9, x, y - r * 0.7);
+    g.bezierCurveTo(x + r * 1.1, y - r * 1.9, x + r * 2, y - r * 0.3, x, y + r * 0.9);
+    g.fill();
+  }
+  function particles(t) {
+    if (!burstDone && t > 5.5) { burst(); burstDone = true; }
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.age++; p.x += p.vx; p.y += p.vy; p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.06;
+      const a = 1 - p.age / p.life;
+      if (a <= 0) { sparks.splice(i, 1); continue; }
+      const col = `hsla(${p.hue}, 100%, 75%, ${a})`;
+      if (p.heart) drawHeart(p.x, p.y, p.size * 1.6, col);
+      else { g.fillStyle = col; g.beginPath(); g.arc(p.x, p.y, p.size * a + 0.5, 0, Math.PI * 2); g.fill(); }
+    }
+    g.restore();
+    // twinkles around
+    if (t > 6) {
+      for (let i = 0; i < 3; i++) if (Math.random() < 0.5) {
+        const a = rand(0, Math.PI * 2), r = rand(120, 380) * S();
+        sparks.push({ x: cx() + Math.cos(a) * r, y: cy() + Math.sin(a) * r, vx: 0, vy: -0.3, life: rand(30, 60), age: 0, hue: rand(30, 55), size: rand(1, 3), heart: false });
+      }
+    }
+    // falling petals
+    if (t > 6.5 && falling.length < 70 && Math.random() < 0.45) {
+      falling.push({ x: rand(0, W), y: -30, vy: rand(0.8, 2), sw: rand(0.6, 1.6), ph: rand(0, 6), rot: rand(0, 6), vr: rand(-0.04, 0.04), s: rand(8, 16) * S() * 1.4, hue: rand(330, 350) });
+    }
+    for (let i = falling.length - 1; i >= 0; i--) {
+      const f = falling[i];
+      f.y += f.vy; f.ph += 0.03; f.x += Math.sin(f.ph) * f.sw; f.rot += f.vr;
+      if (f.y > H + 40) { falling.splice(i, 1); continue; }
+      g.save();
+      g.translate(f.x, f.y); g.rotate(f.rot); g.scale(1, 0.55 + 0.45 * Math.abs(Math.sin(f.ph * 2)));
+      g.fillStyle = `hsla(${f.hue}, 85%, 78%, .9)`;
+      g.beginPath(); g.ellipse(0, 0, f.s, f.s * 0.62, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+  }
+
+  // ---- timeline ----
+  const T0 = performance.now();
+  const END = 26;
+  let closing = false;
+  function frame(now) {
+    const t = (now - T0) / 1000;
+    g.clearRect(0, 0, W, H);
+    glow(t);
+    rays(t);
+    stem(t);
+    const sway = Math.sin(t * 1.3);
+    for (const L of layers) for (const p of L.petals) petal(p, L, t, sway);
+    // golden stamens
+    const sk = ease((t - 5) / 1);
+    if (sk > 0) {
+      for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2 + t * 0.2, r = 30 * S() * sk;
+        g.fillStyle = 'rgba(255,215,120,.9)';
+        g.beginPath(); g.arc(cx() + Math.cos(a) * r, cy() + Math.sin(a) * r, 3 * S() + 1, 0, Math.PI * 2); g.fill();
+      }
+    }
+    heart(t);
+    particles(t);
+    if (t > 7) document.getElementById('text').classList.add('show');
+    if (t > 9) document.getElementById('hint').classList.add('show');
+    if (t > END && !closing) close();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  requestAnimationFrame(() => document.getElementById('veil').classList.add('show'));
+
+  function close() {
+    if (closing) return;
+    closing = true;
+    document.body.style.transition = 'opacity 1.4s ease';
+    document.body.style.opacity = '0';
+    setTimeout(() => window.close(), 1500);
+  }
+  addEventListener('click', close);
+  addEventListener('keydown', close);
+})();
+</script>
+</body>
+</html>

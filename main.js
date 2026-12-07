@@ -452,11 +452,33 @@ const MESSAGE_RAW_URL = 'https://raw.githubusercontent.com/OmZo4/coca-cat/main/m
 
 // Commands: /update, /mouse, /hello, /pet, /note. To send the same command
 // twice, add something after it (e.g. "/update 2").
+// /flower: a big blooming flower over the whole screen, just for her.
+let flowerWin = null;
+function showFlower() {
+  if (flowerWin && !flowerWin.isDestroyed()) return;
+  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds;
+  flowerWin = new BrowserWindow({
+    ...d, transparent: true, frame: false, resizable: false, movable: false,
+    skipTaskbar: true, hasShadow: false, backgroundColor: '#00000000',
+    alwaysOnTop: true, show: false,
+    webPreferences: { contextIsolation: true, nodeIntegration: false },
+  });
+  flowerWin.setAlwaysOnTop(true, 'screen-saver');
+  flowerWin.loadFile(path.join(__dirname, 'renderer', 'flower.html'));
+  flowerWin.once('ready-to-show', () => flowerWin.show());
+  flowerWin.on('closed', () => {
+    flowerWin = null;
+    if (win) { win.moveTop(); win.webContents.send('action', 'say', { text: 'He made that flower just for you 🌸💕', mood: 'happy', ms: 8000 }); }
+  });
+  if (win) { if (!win.isVisible()) win.show(); win.webContents.send('action', 'pet'); }
+}
+
 function runCommand(cmd) {
   const name = cmd.split(/\s+/)[0];
   if (name === 'update') {
     if (app.isPackaged) autoUpdater.checkForUpdates().catch(() => {});
   } else if (name === 'mouse') startChase();
+  else if (name === 'flower') showFlower();
   else if (['hello', 'pet', 'feed', 'play', 'note'].includes(name)) act(name);
 }
 
