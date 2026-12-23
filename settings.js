@@ -10,6 +10,12 @@ const DEFAULTS = {
   reminders: true,
   seenMessage: '',
   seenCommand: '',
+  mood: 70,
+  receiver: false,
+  lastPingId: '',
+  lastPingTime: 0,
+  lastMorning: '',
+  lastEvening: '',
   x: null,
   y: null,
 };

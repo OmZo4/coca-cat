@@ -134,3 +134,23 @@ body.dragging #hit { cursor: grabbing; }
 }
 .zzz { font-weight: 700; color: #7c86c9; font-size: 18px; animation-duration: 3s; }
 
+
+/* ---------- facing the other way ---------- */
+#flip { position: absolute; inset: 0; pointer-events: none; }
+.flip #flip { transform: scaleX(-1); }
+
+/* ---------- walking ---------- */
+.walking #sprite { animation: walkbob .36s ease-in-out infinite; }
+@keyframes walkbob { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-3px); } }
+.reacting #sprite { animation: none; }
+
+/* ---------- a little gift at her paws ---------- */
+#gift {
+  position: absolute; bottom: 2px; left: 50%; font-size: 30px;
+  transform: translateX(-50%); z-index: 4; pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.25));
+  animation: drop .5s cubic-bezier(.3,1.6,.6,1);
+}
+@keyframes drop { from { transform: translate(-50%, -40px) scale(.4); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+.bubble { scrollbar-width: none; }
+.bubble::-webkit-scrollbar { display: none; }

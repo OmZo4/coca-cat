@@ -13,9 +13,11 @@
   const bowl = document.getElementById('bowl');
   const toy = document.getElementById('toy');
   const sprite = document.getElementById('sprite');
+  const giftEl = document.getElementById('gift');
 
   // ---------- poses (pictures) ----------
-  const IDLE = 'sit2';
+  const BASE_IDLE = 'sit2';
+  let IDLE = BASE_IDLE; // becomes 'grumpy' when her mood is low
   let currentPose = '';
   // preload every picture so switching is instant
   Object.keys(window.SPRITES).forEach((n) => { const i = new Image(); i.src = `sprites/${n}.png`; });
@@ -46,7 +48,18 @@
   let bubbleTimer = null;
   let lastActivity = Date.now();
 
-  api.onSettings((s) => { settings = s; });
+  api.onSettings((s) => {
+    settings = s;
+    const m = typeof s.mood === 'number' ? s.mood : 70;
+    IDLE = m < 25 ? 'grumpy' : BASE_IDLE;
+    if (mode === 'idle' && (currentPose === 'grumpy' || currentPose === BASE_IDLE)) pose(IDLE);
+  });
+  const isNight = () => { const h = new Date().getHours(); return h >= 23 || h < 6; };
+  // play a named animation (frames name0..nameN) once
+  function anim(name, count, every, frames) {
+    poses((frames || [...Array(count).keys()]).map((i) => `${name}${i}`), every);
+    return (frames ? frames.length : count) * every;
+  }
 
   // ---------- click-through: only the cat itself catches the mouse ----------
   let overCat = false;
@@ -65,9 +78,11 @@
   // ---------- drag vs click ----------
   let dragging = false;
   let down = null;
+  let down2 = {};
   hit.addEventListener('mousedown', (e) => {
     if (e.button !== 0 && e.button !== 2) return;
     down = { x: e.screenX, y: e.screenY, button: e.button };
+    down2 = { ctrl: e.ctrlKey, shift: e.shiftKey };
     if (e.button === 0) api.dragStart();
   });
   window.addEventListener('mousemove', (e) => {
@@ -76,7 +91,7 @@
       dragging = true;
       document.body.classList.add('dragging');
     }
-    if (dragging) { if (currentPose !== 'jump') pose('jump'); api.dragMove(); }
+    if (dragging) { if (currentPose !== 'land1') { poseTimers.forEach(clearTimeout); setClasses(); pose('land1'); } api.dragMove(); }
   });
   window.addEventListener('mouseup', () => {
     if (!down) return;
@@ -85,8 +100,16 @@
     document.body.classList.remove('dragging');
     api.dragEnd();
     down = null;
+    if (!wasDrag && down2.ctrl && down2.shift) { api.secret(); return; }
     if (!wasDrag && mode !== 'run') api.openMenu();
-    else if (wasDrag) { if (mode === 'sleep') pose('sleep'); else { pose('shock2'); backToIdle(900); } }
+    else if (wasDrag) {
+      if (mode === 'sleep') { pose('sleep'); return; }
+      // she lands on her paws
+      mode = 'land';
+      setClasses('reacting');
+      const t = anim('land', 9, 95, [1, 2, 3, 4, 5, 6, 7, 8]);
+      backToIdle(t + 500);
+    }
   });
   hit.addEventListener('contextmenu', (e) => e.preventDefault());
   bubble.addEventListener('click', () => hideBubble());
@@ -126,7 +149,7 @@
   function hideBubble() { bubble.classList.add('hidden'); }
 
   function blinkOnce() {
-    if (mode !== 'idle' || currentPose !== IDLE) return;
+    if (mode !== 'idle' || currentPose !== BASE_IDLE) return;
     pose('content2');
     setTimeout(() => { if (mode === 'idle' && currentPose === 'content2') pose(IDLE); }, 170);
   }
@@ -315,12 +338,89 @@
       }
       backToIdle(3000);
     },
-    // messages from the main process (driver helper etc.)
+    // the cursor came near her: she likes it, or she doesn't
+    cursor(data) {
+      if (mode !== 'idle' && mode !== 'walk') return;
+      clearTimeout(modeTimer);
+      hideBubble();
+      mode = 'react';
+      // her pictures look to the left; turn her toward the cursor
+      setClasses('reacting', ...(data.side === 'right' ? ['flip'] : []));
+      if (data.like) {
+        const t = anim('like', 9, 170);
+        setTimeout(() => { if (mode === 'react') { float('💗', '', 4, 40); startPurr(2.5); } }, 700);
+        if (Math.random() < 0.4) say(pick(['hehe 😽', 'scritches? 🥺', 'purrr 💕', 'that tickles 😸']), { ms: 2500 });
+        backToIdle(t + 1200);
+      } else {
+        const t = anim('swat', 9, 120);
+        setTimeout(() => {
+          if (mode !== 'react') return;
+          setClasses();
+          pose('grumpy');
+          say(pick(['hey! 😾', "don't touch 😼", 'hmph.', 'not now…', 'mine. 😾']), { ms: 2500 });
+        }, t);
+        backToIdle(t + 1800);
+      }
+    },
+    walk(data) {
+      if (mode !== 'idle' && mode !== 'walk' && mode !== 'sniff') return;
+      clearTimeout(modeTimer);
+      hideBubble();
+      mode = 'walk';
+      setClasses('walking', ...(data.dir === 'right' ? ['flip'] : []));
+      const seq = [0, 1, 2, 3, 2, 1];
+      const steps = [];
+      for (let i = 0; i < 300; i++) steps.push(`step${seq[i % seq.length]}`);
+      poses(steps, 120);
+    },
+    walkEnd() {
+      if (mode !== 'walk') return;
+      poseTimers.forEach(clearTimeout);
+      mode = 'idle';
+      setClasses();
+      pose(IDLE);
+    },
+    sniff() {
+      mode = 'sniff';
+      setClasses();
+      poses(['lookup', 'tilt', 'shock2'], 700);
+      setTimeout(() => float('❗', '', 1, 5), 1500);
+      backToIdle(4000);
+    },
+    gift(data) {
+      mode = 'gift';
+      clearTimeout(modeTimer);
+      setClasses();
+      poses(['wave2', 'love', 'pawheart'], 1300);
+      giftEl.textContent = data.gift;
+      giftEl.classList.remove('hidden');
+      giftEl.style.animation = 'none'; void giftEl.offsetWidth; giftEl.style.animation = '';
+      meow();
+      float('💗', '', 5, 50);
+      say(`I brought you something ${data.gift}\n${data.note}`, { ms: 20000, note: true });
+      setTimeout(() => giftEl.classList.add('hidden'), 60000);
+      backToIdle(4200);
+    },
+    hugBack(data) {
+      poseTimers.forEach(clearTimeout);
+      clearTimeout(modeTimer);
+      mode = 'hug';
+      setClasses('reacting');
+      const t = anim('like', 9, 170);
+      float('💗', '', 10, 60);
+      startPurr(3);
+      meow();
+      say(data.byHerself ? "I'm back 🐾 he was busy, but he loves you 💕" : 'I\'m back! He sent you a BIG hug 🤗💕', { ms: 9000, note: true });
+      backToIdle(t + 2500);
+    },
+    // messages from the main process
     say(data) {
+      if (mode === 'walk') { say(data.text, { ms: data.ms || 7000 }); return; }
       if (mode === 'sleep') { mode = 'idle'; setClasses(); }
       say(data.text, { ms: data.ms || 7000 });
       if (data.mood === 'happy') { mode = 'mood'; poses(['love'], 0); float('💖', '', 4); backToIdle(3000); }
       if (data.mood === 'sad') { mode = 'mood'; poses(['shock2'], 0); backToIdle(4000); }
+      if (data.mood === 'sleepy') { mode = 'mood'; poses(['stretch', 'content'], 1500); backToIdle(4000); }
       if (data.mood === 'work') { mode = 'mood'; poses(['think'], 0); backToIdle(Math.min(data.ms || 7000, 15000)); }
     },
   };
@@ -361,15 +461,19 @@
     if (mode !== 'idle') return;
     const idle = Date.now() - lastActivity;
     // After a long quiet time she falls asleep by herself.
-    if (idle > 45 * 60 * 1000) { actions.sleep(); return; }
-    if (Math.random() < 0.25) say(pick(window.CAT_CHATTER), { ms: 2500 });
+    if (idle > (isNight() ? 10 : 45) * 60 * 1000) { actions.sleep(); return; }
+    const m = typeof settings.mood === 'number' ? settings.mood : 70;
+    const lines = m < 30 ? ['pet me… 😾', 'you forgot about me 😿', 'hmph.', 'feed me? 🥺']
+      : isNight() ? ['*yawn* 🥱', "it's late… 🌙", 'sleepy… 💤'] : window.CAT_CHATTER;
+    if (Math.random() < (m < 30 ? 0.5 : 0.25)) say(pick(lines), { ms: 2500 });
+    if (m > 80 && Math.random() < 0.3) float('💗', '', 2, 40);
   }, 4 * 60 * 1000);
 
   // ---------- notice when the internet drops ----------
   window.addEventListener('offline', () => {
     setTimeout(() => {
       if (!navigator.onLine) {
-        actions.say({ text: 'Oh no, the internet is gone 😿 If the Wi-Fi disappeared, click me → "Help me with my PC" → Fix my Wi-Fi', ms: 15000, mood: 'sad' });
+        actions.say({ text: 'Oh no, the internet is gone 😿 Maybe restart the Wi-Fi or the PC?', ms: 15000, mood: 'sad' });
       }
     }, 20000);
   });

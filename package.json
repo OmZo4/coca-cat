@@ -1,7 +1,7 @@
 {
   "name": "coca-cat",
   "productName": "Coca Cat",
-  "version": "1.0.9",
+  "version": "1.1.0",
   "description": "A little Siamese cat that lives on your desktop",
   "main": "main.js",
   "author": "ye",
@@ -25,10 +25,13 @@
       "main.js",
       "preload.js",
       "settings.js",
-      "drivers.js",
+      "life.js",
+      "ping.js",
       "renderer/**/*",
       "build/icon.png",
-      "build/tray.png"
+      "build/tray.png",
+      "build/dot.png",
+      "build/dot-new.png"
     ],
     "win": {
       "target": "nsis",

@@ -5,7 +5,8 @@ const path = require('path');
 const os = require('os');
 const { autoUpdater } = require('electron-updater');
 const settingsStore = require('./settings');
-const drivers = require('./drivers');
+const lifeModule = require('./life');
+const ping = require('./ping');
 
 const CAT_NAME = 'Coca';
 const WIN_W = 260;
@@ -18,6 +19,7 @@ let sleeping = false;
 let drag = null; // { offX, offY }
 let chase = null; // running after the mouse
 let mouseWin = null;
+let lifeApi = null; // her own life: cursor, walks, gifts, mood, day and night
 
 // Only ever run one cat.
 if (!app.requestSingleInstanceLock()) {
@@ -25,7 +27,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 app.on('second-instance', () => {
-  if (win) { win.show(); win.webContents.send('action', 'hello'); }
+  if (win) { showCat(); win.webContents.send('action', 'hello'); }
 });
 
 // Keep the whole cat on a screen. The cat sits in the bottom 200px of the
@@ -64,8 +66,15 @@ function bringBack() {
   const area = screen.getPrimaryDisplay().workArea;
   const p = placeCat(area.x + area.width - WIN_W - 40, area.y + area.height - WIN_H);
   update({ x: p.x, y: p.y });
-  win.show();
+  showCat();
   act('hello');
+}
+
+// While Coca is away hugging him, nothing brings her window back.
+const isAway = () => !!(settings && settings.away);
+function showCat() {
+  if (!win || isAway()) return;
+  win.show();
 }
 
 function createWindow() {
@@ -122,47 +131,19 @@ function update(patch) {
 }
 
 function say(text, mood = 'talk', ms = 7000) {
-  if (!win) return;
-  if (!win.isVisible()) win.show();
+  if (!win || isAway()) return;
+  if (!win.isVisible()) showCat();
   win.webContents.send('action', 'say', { text, mood, ms });
 }
 
 let busy = false;
-async function driverTask(kind, what) {
-  if (busy) { say('One thing at a time, I\'m still working on it 🐾'); return; }
-  busy = true;
-  const label = drivers.KINDS[kind].label;
-  try {
-    if (what === 'backup') {
-      say(`Saving a copy of your ${label} driver… click "Yes" on the Windows popup 🙏`, 'work', 60000);
-      const r = await drivers.backup(kind);
-      if (r.ok) say(`Done! I keep your ${label} driver safe now 💾✨`, 'happy');
-      else if (r.cancelled) say('Okay, maybe later 🐾', 'talk');
-      else if (r.message === 'NOT_FOUND') say(`I can't see a ${label} driver right now 😿 If it's broken, try "Fix my ${label}" first, then save it once it works.`, 'sad', 12000);
-      else say(`Oops, that didn't work: ${r.message}`, 'sad', 10000);
-    } else {
-      say(`Fixing your ${label}… click "Yes" on the Windows popup 🔧`, 'work', 120000);
-      const r = await drivers.fix(kind);
-      if (r.cancelled) say('Okay, I\'ll leave it for now 🐾', 'talk');
-      else if (r.ok) {
-        say(`All fixed I think! 💖 ${{ wifi: 'Your Wi-Fi should come back in a few seconds.', sound: 'Try playing a sound.', touchpad: 'Try moving your finger on the touchpad.' }[kind]}`, 'happy', 9000);
-        if (!drivers.hasBackup(kind)) setTimeout(() => driverTask(kind, 'backup'), 12000);
-      } else {
-        say(`I tried my best but it's still not working 😿 Restarting the PC often helps. I'll open Windows Update so it can download the driver.`, 'sad', 14000);
-        setTimeout(() => drivers.openWindowsUpdate(), 4000);
-      }
-    }
-  } finally {
-    busy = false;
-  }
-}
-
 function act(name) {
-  if (!win) return;
-  if (!win.isVisible()) win.show();
+  if (!win || isAway()) return;
+  if (!win.isVisible()) showCat();
   if (name === 'sleep') sleeping = true;
   if (name === 'wake') sleeping = false;
   if (name !== 'sleep' && name !== 'wake' && sleeping) sleeping = false;
+  if (lifeApi) { if (lifeApi.isWalking()) lifeApi.stopWalk('interrupted'); lifeApi.onAction(name); }
   win.webContents.send('action', name);
 }
 
@@ -170,11 +151,12 @@ let hideTimer = null;
 function hideFor(minutes) {
   win.hide();
   clearTimeout(hideTimer);
-  hideTimer = setTimeout(() => { win.show(); act('hello'); }, minutes * 60 * 1000);
+  hideTimer = setTimeout(() => { showCat(); act('hello'); }, minutes * 60 * 1000);
 }
 
 function buildMenu() {
   return Menu.buildFromTemplate([
+    ...(lifeApi ? [{ label: lifeApi.moodLabel(), enabled: false }, { type: 'separator' }] : []),
     { label: `🐾  Pet ${CAT_NAME}`, click: () => act('pet') },
     { label: '🐟  Feed her', click: () => act('feed') },
     { label: '🧶  Play with her', click: () => act('play') },
@@ -183,30 +165,7 @@ function buildMenu() {
       : { label: '💤  Nap time', click: () => act('sleep') },
     { label: '💌  A little note for you', click: () => act('note') },
     { label: '🐭  Catch the mouse!', click: () => startChase() },
-    { type: 'separator' },
-    {
-      label: '🛠️  Help me with my PC',
-      submenu: [
-        { label: '📶  Fix my Wi-Fi', click: () => driverTask('wifi', 'fix') },
-        { label: '🔊  Fix my sound', click: () => driverTask('sound', 'fix') },
-        { label: '🖱️  Fix my touchpad', click: () => driverTask('touchpad', 'fix') },
-        { type: 'separator' },
-        { label: `💾  Save a copy of my Wi-Fi driver${drivers.hasBackup('wifi') ? ' (saved ✓)' : ''}`, click: () => driverTask('wifi', 'backup') },
-        { label: `💾  Save a copy of my sound driver${drivers.hasBackup('sound') ? ' (saved ✓)' : ''}`, click: () => driverTask('sound', 'backup') },
-        { label: `💾  Save a copy of my touchpad driver${drivers.hasBackup('touchpad') ? ' (saved ✓)' : ''}`, click: () => driverTask('touchpad', 'backup') },
-        { type: 'separator' },
-        {
-          label: '🌐  Download a driver from the internet',
-          submenu: [
-            { label: '🖱️  Touchpad driver', click: () => { drivers.findOnline('touchpad'); say('I opened a search for your PC\'s touchpad driver 🔎 Pick the official site (HP, Lenovo, Asus, Dell…) and download the touchpad driver.', 'talk', 14000); } },
-            { label: '📶  Wi-Fi driver', click: () => { drivers.findOnline('wifi'); say('I opened a search for your PC\'s Wi-Fi driver 🔎 Pick the official site.', 'talk', 10000); } },
-            { label: '🔊  Sound driver', click: () => { drivers.findOnline('sound'); say('I opened a search for your PC\'s sound driver 🔎 Pick the official site.', 'talk', 10000); } },
-          ],
-        },
-        { label: '📂  Open my driver copies', click: () => drivers.openBackups() },
-        { label: '🔄  Open Windows Update', click: () => drivers.openWindowsUpdate() },
-      ],
-    },
+    { label: '💗  I miss you (tell him)', click: () => sendMissYou() },
     { type: 'separator' },
     {
       label: 'Always on top',
@@ -257,10 +216,11 @@ function createTray() {
   tray = new Tray(icon);
   tray.setToolTip(CAT_NAME);
   tray.on('click', () => {
+    if (isAway()) { tray.popUpContextMenu(Menu.buildFromTemplate([{ label: '💗  Coca went to hug him. She comes back when he hugs back.', enabled: false }])); return; }
     if (!win.isVisible() || catIsLost()) bringBack();
     else tray.popUpContextMenu(buildMenu());
   });
-  tray.on('right-click', () => tray.popUpContextMenu(buildMenu()));
+  tray.on('right-click', () => tray.emit('click'));
 }
 
 // ---- Gentle reminders: drink water, restart the PC ----
@@ -281,7 +241,7 @@ function reminders() {
   const uptimeDays = os.uptime() / 86400;
   if (uptimeDays >= RESTART_AFTER_DAYS && now - lastRestartNag > RESTART_NAG_EVERY && awakeHours()) {
     lastRestartNag = now;
-    say(`Your PC has been on for ${Math.floor(uptimeDays)} days 🥱 Restart it when you can, it helps the Wi-Fi and sound stay happy 💻💤`, 'talk', 15000);
+    say(`Your PC has been on for ${Math.floor(uptimeDays)} days 🥱 Restart it when you can, it keeps everything running smoothly 💻💤`, 'talk', 15000);
     return;
   }
   if (now - lastWater > WATER_EVERY && awakeHours()) {
@@ -295,8 +255,9 @@ const MOUSE_W = 56;
 const MOUSE_H = 36;
 
 function startChase() {
-  if (!win || chase || busy) return;
-  if (!win.isVisible()) win.show();
+  if (!win || chase || busy || drag) return;
+  if (lifeApi && lifeApi.isWalking()) lifeApi.stopWalk('interrupted');
+  if (!win.isVisible()) showCat();
   const [wx, wy] = win.getPosition();
   const area = screen.getDisplayNearestPoint({ x: wx + WIN_W / 2, y: wy + WIN_H / 2 }).workArea;
   const catCenter = wx + WIN_W / 2;
@@ -382,6 +343,7 @@ ipcMain.on('click-through', (_e, on) => {
 ipcMain.on('drag-start', () => {
   if (!win) return;
   if (chase) endChase(false);
+  if (lifeApi && lifeApi.isWalking()) lifeApi.stopWalk('interrupted');
   const p = screen.getCursorScreenPoint();
   const [wx, wy] = win.getPosition();
   drag = { offX: p.x - wx, offY: p.y - wy };
@@ -470,15 +432,17 @@ function showFlower() {
     flowerWin = null;
     if (win) { win.moveTop(); win.webContents.send('action', 'say', { text: 'He made that flower just for you 🌸💕', mood: 'happy', ms: 8000 }); }
   });
-  if (win) { if (!win.isVisible()) win.show(); win.webContents.send('action', 'pet'); }
+  if (win) { if (!win.isVisible()) showCat(); win.webContents.send('action', 'pet'); }
 }
 
 function runCommand(cmd) {
+  if (settings.receiver) return;
   const name = cmd.split(/\s+/)[0];
+  if (name === 'hug') { if (isAway() && lifeApi) lifeApi.comeBack(); return; }
+  if (isAway()) return;
   if (name === 'update') {
     if (app.isPackaged) autoUpdater.checkForUpdates().catch(() => {});
-  } else if (name === 'mouse') startChase();
-  else if (name === 'flower') showFlower();
+  } else if (name === 'flower') { showFlower(); if (lifeApi) lifeApi.onAction('flower'); } else if (name === 'mouse') startChase();
   else if (['hello', 'pet', 'feed', 'play', 'note'].includes(name)) act(name);
 }
 
@@ -495,17 +459,21 @@ async function checkMessage(showAgain = false) {
     if (!text) return;
     // A message starting with "/" is a command for the cat, not shown to her.
     if (text.startsWith('/')) {
-      if (text !== settings.seenCommand) {
+      const cmd = text.slice(1).trim().toLowerCase();
+      if (text !== settings.seenCommand && (!isAway() || cmd.split(/\s+/)[0] === 'hug')) {
         update({ seenCommand: text });
-        runCommand(text.slice(1).trim().toLowerCase());
+        runCommand(cmd);
       }
       return;
     }
+    if (settings.receiver || isAway()) return; // shown when she's back
     lastMessage = text;
+    if (lifeApi && text !== settings.seenMessage) lifeApi.onAction('message');
     if (showAgain || text !== settings.seenMessage) {
       update({ seenMessage: text });
       if (win) {
-        if (!win.isVisible()) win.show();
+        if (!win.isVisible()) showCat();
+        if (lifeApi && lifeApi.isWalking()) lifeApi.stopWalk('interrupted');
         win.webContents.send('action', 'message', { text });
       }
     }
@@ -514,13 +482,99 @@ async function checkMessage(showAgain = false) {
   }
 }
 
+// ---- "I miss you" button ----
+// The ping goes through ntfy.sh (a free notification relay) on a private channel name.
+const PING_TOPIC = 'coca-8b1767c9c90ac7bc3c08885f';
+let lastMissYou = 0;
+async function sendMissYou() {
+  if (Date.now() - lastMissYou < 60 * 1000) { say('I just told him! Give him a minute 💗', 'happy', 5000); return; }
+  lastMissYou = Date.now();
+  const ok = await ping.send(PING_TOPIC);
+  if (ok) {
+    say('I\'ll go give him a big hug from you 💗 brb!', 'happy', 4000);
+    setTimeout(() => lifeApi && lifeApi.goHug(), 3500);
+  }
+  else { lastMissYou = 0; say('I couldn\'t send it 😿 Is the internet on? Try again in a bit.', 'sad', 8000); }
+}
+
+// Secret receiver mode (for his PC): no cat on screen, just a plain grey dot
+// near the clock that turns pink when she presses "I miss you".
+// Turned on/off by Ctrl+Shift+click on the cat; "Reset view" in the dot's menu brings the cat back.
+ipcMain.on('secret', () => {
+  update({ receiver: true });
+  app.relaunch();
+  app.exit(0);
+});
+
+let unseen = [];
+let blinkTimer = null;
+function receiverIcon(name) {
+  return nativeImage.createFromPath(path.join(__dirname, 'build', name));
+}
+function receiverMenu() {
+  const last = unseen.length ? unseen[unseen.length - 1] : settings.lastPingTime;
+  const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return Menu.buildFromTemplate([
+    { label: unseen.length ? `${unseen.length} new · ${hhmm(last)}` : (last ? `Last: ${hhmm(last)}` : 'Nothing new'), enabled: false },
+    { label: 'Mark as read', enabled: unseen.length > 0, click: () => markRead() },
+    { type: 'separator' },
+    { label: 'Reset view', click: () => { update({ receiver: false }); app.relaunch(); app.exit(0); } },
+    { label: 'Quit', click: () => app.quit() },
+  ]);
+}
+function markRead() {
+  // reading it also sends her cat back home with his hug
+  if (unseen.length) ping.send(`${PING_TOPIC}-back`, 'hug');
+  unseen = [];
+  clearInterval(blinkTimer);
+  tray.setImage(receiverIcon('dot.png'));
+  tray.setToolTip('Sync');
+}
+function gotPing(msg) {
+  unseen.push(msg.time * 1000);
+  update({ lastPingId: msg.id, lastPingTime: msg.time * 1000 });
+  tray.setToolTip(`Sync · ${unseen.length} new`);
+  // blink for a little while so it gets noticed, then stay pink until read
+  clearInterval(blinkTimer);
+  let n = 0;
+  blinkTimer = setInterval(() => {
+    n++;
+    tray.setImage(receiverIcon(n % 2 ? 'dot.png' : 'dot-new.png'));
+    if (n >= 40) { clearInterval(blinkTimer); tray.setImage(receiverIcon('dot-new.png')); }
+  }, 700);
+}
+function startReceiver() {
+  tray = new Tray(receiverIcon('dot.png'));
+  tray.setToolTip('Sync');
+  tray.on('click', () => (unseen.length ? markRead() : tray.popUpContextMenu(receiverMenu())));
+  tray.on('right-click', () => tray.popUpContextMenu(receiverMenu()));
+  ping.listen(PING_TOPIC, settings.lastPingId || '12h', gotPing);
+}
+
 app.whenReady().then(() => {
   settings = settingsStore.load();
   if (process.platform === 'win32') app.setAppUserModelId('com.coca.cat');
   applyLoginItem();
+  setupUpdates();
+  if (settings.receiver) { startReceiver(); return; }
   createWindow();
   createTray();
-  setupUpdates();
+  lifeApi = lifeModule({
+    WIN_W, WIN_H,
+    getWin: () => win,
+    getSettings: () => settings,
+    update,
+    say,
+    placeCat,
+    canAct: (o = {}) => !!(win && win.isVisible() && !drag && !chase && !busy && !sleeping
+      && !(flowerWin && !flowerWin.isDestroyed()) && !isAway() && (o.allowWalking || !lifeApi || !lifeApi.isWalking())),
+  });
+  if (isAway()) win.hide();
+  // he hugs back -> she comes home
+  ping.listen(`${PING_TOPIC}-back`, String(Math.floor((settings.awaySince || Date.now()) / 1000)), () => {
+    if (isAway()) lifeApi.comeBack();
+  });
+  // She waits for him. He can also send her home with /hug in message.txt.
 
   // Safety net: if the cat ever ends up off screen or the wrong size
   // (screen unplugged, resolution changed…), put her back.
@@ -541,13 +595,6 @@ app.whenReady().then(() => {
 
   lastRestartNag = Date.now() - RESTART_NAG_EVERY + 2 * 60 * 1000; // first check ~2 min after start
   setInterval(reminders, 60 * 1000);
-
-  // First days: gently offer to save the Wi-Fi driver while it still works.
-  setTimeout(() => {
-    if (process.platform === 'win32' && !drivers.hasBackup('wifi')) {
-      say('Hi! 💕 Click me → "Help me with my PC" → save a copy of your Wi-Fi driver, so I can fix it if it ever disappears 📶', 'talk', 15000);
-    }
-  }, 8000);
 
   // Keep "always on top" honest: some full-screen apps knock windows down.
   setInterval(() => { if (settings.alwaysOnTop && win && win.isVisible()) win.moveTop(); }, 60 * 1000);
