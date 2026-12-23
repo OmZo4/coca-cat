@@ -44,6 +44,9 @@ Note: the repo is public, so anyone who finds it could read the message.
 `/update` (update now), `/hug` (send Coca home after a Miss you), `/flower` (a big blooming flower for her 🌸), `/mouse` (chase a mouse), `/hello`, `/pet`, `/feed`, `/play`, `/note`.
 To send the same command again, add something after it, like `/update 2`.
 
+**Full-screen moments:** `/snow`, `/stars Ela | message`, `/lanterns note | note`, `/letter your text`, `/galaxy`
+(details in the [1.2.0 release notes](https://github.com/OmZo4/coca-cat/releases/tag/v1.2.0)).
+
 ## Sending her an update
 
 1. Change what you want (love notes are in `renderer/notes.js`).

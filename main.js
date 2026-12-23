@@ -435,9 +435,51 @@ function showFlower() {
   if (win) { if (!win.isVisible()) showCat(); win.webContents.send('action', 'pet'); }
 }
 
-function runCommand(cmd) {
+// ---- Full-screen moments: /stars /lanterns /snow /letter /galaxy ----
+// The text after the command (in message.txt) is passed to the scene.
+const SCENES = {
+  stars: { after: 'He wrote your name in the stars ✨💕' },
+  lanterns: { after: 'All those lanterns were for you 🏮💕' },
+  snow: { after: 'Did you see my paw prints? ❄️🐾💕' },
+  letter: { after: 'He wrote that just for you 💌' },
+  galaxy: { after: 'A whole galaxy for you 🌌💕', clickThrough: true },
+};
+let sceneWin = null;
+function showScene(name, text) {
+  if (sceneWin && !sceneWin.isDestroyed()) return;
+  const cfg = SCENES[name];
+  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds;
+  sceneWin = new BrowserWindow({
+    ...d, transparent: true, frame: false, resizable: false, movable: false,
+    skipTaskbar: true, hasShadow: false, backgroundColor: '#00000000',
+    alwaysOnTop: true, show: false, focusable: !cfg.clickThrough,
+    webPreferences: { contextIsolation: true, nodeIntegration: false },
+  });
+  sceneWin.setAlwaysOnTop(true, 'screen-saver');
+  if (cfg.clickThrough) sceneWin.setIgnoreMouseEvents(true);
+  sceneWin.loadFile(path.join(__dirname, 'renderer', `scene-${name}.html`), { hash: encodeURIComponent(text || '') });
+  sceneWin.once('ready-to-show', () => (cfg.clickThrough ? sceneWin.showInactive() : sceneWin.show()));
+  let follow = null;
+  if (cfg.clickThrough) {
+    // the scene can't see the mouse through a click-through window, so tell it
+    follow = setInterval(() => {
+      if (!sceneWin || sceneWin.isDestroyed()) return;
+      const p = screen.getCursorScreenPoint();
+      sceneWin.webContents.executeJavaScript(`window.cursorAt && window.cursorAt(${p.x - d.x}, ${p.y - d.y})`).catch(() => {});
+    }, 30);
+  }
+  sceneWin.on('closed', () => {
+    clearInterval(follow);
+    sceneWin = null;
+    if (win) { win.moveTop(); win.webContents.send('action', 'say', { text: cfg.after, mood: 'happy', ms: 8000 }); }
+  });
+  if (lifeApi) { if (lifeApi.isWalking()) lifeApi.stopWalk('interrupted'); lifeApi.onAction('flower'); }
+}
+
+function runCommand(cmd, raw = '') {
   if (settings.receiver) return;
   const name = cmd.split(/\s+/)[0];
+  if (SCENES[name]) { showScene(name, raw.replace(/^\/\s*\S+\s*/, '')); return; }
   if (name === 'hug') { if (isAway() && lifeApi) lifeApi.comeBack(); return; }
   if (isAway()) return;
   if (name === 'update') {
@@ -462,7 +504,7 @@ async function checkMessage(showAgain = false) {
       const cmd = text.slice(1).trim().toLowerCase();
       if (text !== settings.seenCommand && (!isAway() || cmd.split(/\s+/)[0] === 'hug')) {
         update({ seenCommand: text });
-        runCommand(cmd);
+        runCommand(cmd, text);
       }
       return;
     }

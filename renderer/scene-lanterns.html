@@ -1,0 +1,106 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="scene-base.css">
+<style>
+  .veil { background: linear-gradient(to bottom, rgba(10,8,40,.9), rgba(40,18,60,.82) 70%, rgba(90,40,50,.7)); }
+  .title { top: 10vh; }
+</style>
+</head>
+<body>
+<div class="veil" id="veil"></div>
+<canvas id="c"></canvas>
+<div class="title" id="title"></div>
+<div id="hint">click anywhere to close</div>
+<script src="scene-common.js"></script>
+<script>
+(() => {
+  const { g, rand } = S;
+  // his notes, written on the lanterns. "/lanterns a | b | c" uses his own lines instead.
+  const NOTES = S.text ? S.text.split('|').map((s) => s.trim()).filter(Boolean)
+    : ['nhebek', 'Twahachtek rouhi', 'nmout aalik', 'Ya hob 9albi', 'Te Quiero'];
+  requestAnimationFrame(() => document.getElementById('veil').classList.add('show'));
+  S.closable(); S.hint(8);
+  S.img('sit2'); S.img('like4');
+  const W = S.W, H = S.H, sc = S.scale();
+  const N = 42;
+  const lanterns = Array.from({ length: N }, (_, i) => ({
+    x: rand(0.05, 0.95) * W,
+    start: 0.6 + i * 0.38 + rand(0, 0.3),
+    speed: rand(28, 52) * (0.7 + sc * 0.5),
+    size: rand(0.55, 1.15) * (40 * sc + 14),
+    ph: rand(0, 6), sw: rand(8, 26),
+    note: NOTES[i % NOTES.length],
+  }));
+  // the last one is big, and Coca rides it
+  const last = { x: W * 0.5, start: 0.6 + N * 0.38 + 1, speed: 34 * (0.7 + sc * 0.5), size: 78 * sc + 26, ph: 0, sw: 30, note: NOTES[NOTES.length - 1], coca: true };
+  lanterns.push(last);
+  const sparks = [];
+
+  function lantern(L, x, y, t) {
+    const s = L.size, w = s, h = s * 1.3;
+    const flick = 0.85 + 0.15 * Math.sin(t * 9 + L.ph) * Math.sin(t * 5.3 + L.ph);
+    // glow
+    const rg = g.createRadialGradient(x, y, 0, x, y, s * 2.4);
+    rg.addColorStop(0, `rgba(255,190,100,${0.35 * flick})`); rg.addColorStop(1, 'rgba(255,150,60,0)');
+    g.fillStyle = rg; g.fillRect(x - s * 2.4, y - s * 2.4, s * 4.8, s * 4.8);
+    // paper body
+    const body = g.createLinearGradient(x, y - h / 2, x, y + h / 2);
+    body.addColorStop(0, '#ffd68a'); body.addColorStop(0.6, `rgba(255,${150 + 40 * flick},70,1)`); body.addColorStop(1, '#e0702c');
+    g.fillStyle = body;
+    g.beginPath();
+    g.moveTo(x - w * 0.42, y - h / 2);
+    g.lineTo(x + w * 0.42, y - h / 2);
+    g.quadraticCurveTo(x + w * 0.62, y, x + w * 0.34, y + h / 2);
+    g.lineTo(x - w * 0.34, y + h / 2);
+    g.quadraticCurveTo(x - w * 0.62, y, x - w * 0.42, y - h / 2);
+    g.fill();
+    // the note
+    g.save();
+    g.fillStyle = 'rgba(120,40,20,.85)';
+    g.font = `${Math.max(9, s * 0.2)}px "Segoe Script", "Segoe Print", cursive`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const words = L.note.split(' ');
+    const lines = []; let cur = '';
+    for (const wd of words) { const tr = cur ? `${cur} ${wd}` : wd; if (g.measureText(tr).width > w * 0.8 && cur) { lines.push(cur); cur = wd; } else cur = tr; }
+    if (cur) lines.push(cur);
+    const lh = Math.max(10, s * 0.23);
+    lines.forEach((ln, i) => g.fillText(ln, x, y + (i - (lines.length - 1) / 2) * lh));
+    g.restore();
+    // flame opening
+    g.fillStyle = `rgba(255,240,180,${flick})`;
+    g.beginPath(); g.ellipse(x, y + h / 2, w * 0.2, w * 0.05, 0, 0, Math.PI * 2); g.fill();
+  }
+
+  S.run((t) => {
+    for (const L of lanterns) {
+      const lt = t - L.start;
+      if (lt < 0) continue;
+      let y = H + L.size - lt * L.speed;
+      if (L.coca) y = Math.max(H * 0.42, y); // the big one stops in the middle of the sky
+      const x = L.x + Math.sin(t * 0.6 + L.ph) * L.sw;
+      if (y < -L.size * 2) continue;
+      lantern(L, x, y, t);
+      if (Math.random() < 0.05) sparks.push({ x, y: y + L.size * 0.6, vy: rand(0.2, 0.8), life: 60, age: 0 });
+      if (L.coca) {
+        const h = L.size * 1.3;
+        const happy = y <= H * 0.42 + 1;
+        S.drawCat(happy ? 'like4' : 'sit2', x, y - h / 2 + 6, L.size * 1.35, false, S.clamp(lt / 0.8));
+        if (happy) document.getElementById('title').classList.add('show');
+      }
+    }
+    g.fillStyle = 'rgba(255,220,150,.8)';
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i]; p.age++; p.y += p.vy;
+      if (p.age > p.life) { sparks.splice(i, 1); continue; }
+      g.globalAlpha = 1 - p.age / p.life; g.beginPath(); g.arc(p.x, p.y, 1.4, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
+  }, last.start + 26);
+  document.getElementById('title').textContent = 'Every light is a wish for you 🏮💕';
+})();
+</script>
+</body>
+</html>

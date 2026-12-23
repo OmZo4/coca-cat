@@ -1,0 +1,151 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="scene-base.css">
+<style>
+  .veil { background: radial-gradient(ellipse at 50% 50%, rgba(60,20,40,.6), rgba(15,5,15,.85)); }
+  #tap { position: fixed; left: 0; right: 0; text-align: center; color: #ffe6ef; font: 600 17px "Segoe UI", sans-serif; opacity: 0; transition: opacity .6s; pointer-events: none; text-shadow: 0 0 10px rgba(255,120,170,.8); }
+</style>
+</head>
+<body>
+<div class="veil" id="veil"></div>
+<canvas id="c"></canvas>
+<div id="tap">click the seal 💌</div>
+<div id="hint">click anywhere to close</div>
+<script src="scene-common.js"></script>
+<script>
+(() => {
+  const { g } = S;
+  const TEXT = S.text || 'You make every day softer and brighter. I love you, always 💕';
+  requestAnimationFrame(() => document.getElementById('veil').classList.add('show'));
+  ['step0', 'step1', 'step2', 'step3', 'like4', 'sit2'].forEach(S.img);
+  const W = S.W, H = S.H, sc = S.scale();
+  const EW = Math.min(W * 0.5, 560 * sc + 160), EH = EW * 0.62;
+  const cx = W / 2, cy = H * 0.55;
+  let opened = null; // time the seal was clicked
+  let finished = null;
+  const tap = document.getElementById('tap');
+
+  addEventListener('click', (e) => {
+    const t = performance.now() / 1000;
+    if (opened === null) {
+      // the seal (or after a while, anywhere) opens it
+      if (Math.hypot(e.clientX - cx, e.clientY - (cy + EH * 0.05)) < EH * 0.3 || t - t0 > 12) { opened = t; tap.classList.remove('show'); }
+      return;
+    }
+    if (finished !== null) S.close();
+  });
+  addEventListener('keydown', () => { if (finished !== null) S.close(); });
+  const t0 = performance.now() / 1000;
+
+  // the handwriting: wrap the text to fit the paper
+  function wrap(text, maxW, font) {
+    g.font = font;
+    const out = [];
+    for (const para of text.split(/\n/)) {
+      let cur = '';
+      for (const w of para.split(' ')) {
+        const tr = cur ? `${cur} ${w}` : w;
+        if (g.measureText(tr).width > maxW && cur) { out.push(cur); cur = w; } else cur = tr;
+      }
+      out.push(cur);
+    }
+    return out;
+  }
+
+  function envelope(x, y, flap) {
+    // back + paper rise handled outside; flap 0 closed .. 1 open
+    g.save(); g.translate(x, y);
+    g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 30; g.shadowOffsetY = 10;
+    g.fillStyle = '#f6e6d6';
+    g.fillRect(-EW / 2, -EH / 2, EW, EH);
+    g.restore();
+  }
+  function envelopeFront(x, y, flap, sealPulse) {
+    g.save(); g.translate(x, y);
+    // side and bottom folds
+    g.fillStyle = '#f1dcc6';
+    g.beginPath(); g.moveTo(-EW / 2, -EH / 2); g.lineTo(0, EH * 0.08); g.lineTo(-EW / 2, EH / 2); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(EW / 2, -EH / 2); g.lineTo(0, EH * 0.08); g.lineTo(EW / 2, EH / 2); g.closePath(); g.fill();
+    g.fillStyle = '#ead1b8';
+    g.beginPath(); g.moveTo(-EW / 2, EH / 2); g.lineTo(0, EH * 0.02); g.lineTo(EW / 2, EH / 2); g.closePath(); g.fill();
+    // top flap: folds up when opening
+    const fy = (1 - 2 * flap); // 1 closed (pointing down), -1 open (pointing up)
+    g.fillStyle = flap > 0.5 ? '#e9cdb2' : '#f4e2cf';
+    g.beginPath(); g.moveTo(-EW / 2, -EH / 2); g.lineTo(0, -EH / 2 + EH * 0.58 * fy); g.lineTo(EW / 2, -EH / 2); g.closePath(); g.fill();
+    // wax seal
+    if (flap < 0.3) {
+      const r = EH * 0.13 * (1 + 0.06 * sealPulse);
+      const sy = -EH / 2 + EH * 0.56 * fy;
+      g.fillStyle = '#b3183f';
+      g.beginPath();
+      for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; const rr = r * (1 + 0.07 * Math.sin(a * 7)); g.lineTo(Math.cos(a) * rr, sy + Math.sin(a) * rr); }
+      g.fill();
+      S.heart(0, sy + r * 0.1, r * 0.38, '#e8476e');
+    }
+    g.restore();
+  }
+
+  const font = `${Math.round(22 * sc + 10)}px "Segoe Script", "Segoe Print", "Brush Script MT", cursive`;
+  let lines = null;
+
+  S.run(() => {
+    const t = performance.now() / 1000 - t0;
+    // 1) Coca walks in from the left, pulling the envelope
+    const arrive = S.easeInOut(t / 3.5);
+    const ex = -EW + (cx + EW) * arrive;
+    const sitting = arrive >= 1;
+    if (!sitting) {
+      envelope(ex, cy, 0); envelopeFront(ex, cy, 0, 0);
+      const fr = ['step0', 'step1', 'step2', 'step3', 'step2', 'step1'][Math.floor(t * 8) % 6];
+      S.drawCat(fr, ex + EW / 2 + 70 * sc, cy + EH / 2, 120 * sc + 40, true);
+      return;
+    }
+    if (opened === null) tap.style.top = `${cy + EH / 2 + 30}px`, tap.classList.add('show');
+    // 2) waiting for the seal
+    const ot = opened === null ? 0 : performance.now() / 1000 - opened;
+    const flap = S.clamp(ot / 0.8);
+    const rise = S.easeInOut((ot - 0.7) / 1.3);
+    // paper rises out of the envelope and grows
+    // the paper ends up big and centered on the screen
+    const endW = Math.min(W * 0.62, EW * 1.3), endH = Math.min(H * 0.8, EH * 2);
+    const PW = EW * 0.88 + (endW - EW * 0.88) * rise, PH = EH * 0.8 + (endH - EH * 0.8) * rise;
+    const py = (cy - EH * 0.05) + (H * 0.47 - (cy - EH * 0.05)) * rise;
+    envelope(cx, cy, flap);
+    if (ot > 0.6) {
+      g.save();
+      g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 20;
+      g.fillStyle = '#fffaf1';
+      g.fillRect(cx - PW / 2, py - PH / 2, PW, PH);
+      g.restore();
+      // lines on the paper
+      g.strokeStyle = 'rgba(200,150,160,.25)'; g.lineWidth = 1;
+      if (!lines) lines = wrap(TEXT, PW * 0.82, font);
+      const lh = Math.round(34 * sc + 16);
+      for (let y = py - PH / 2 + lh * 1.4; y < py + PH / 2 - lh * 0.5; y += lh) { g.beginPath(); g.moveTo(cx - PW * 0.42, y + 6); g.lineTo(cx + PW * 0.42, y + 6); g.stroke(); }
+      // 3) the letter writes itself
+      if (rise >= 1) {
+        const chars = Math.floor((ot - 2) * 16);
+        g.font = font; g.fillStyle = '#7a2140'; g.textBaseline = 'alphabetic';
+        let left = chars;
+        lines.forEach((ln, i) => {
+          if (left <= 0) return;
+          const part = ln.slice(0, left); left -= ln.length + 1;
+          g.fillText(part, cx - PW * 0.41, py - PH / 2 + lh * (1.4 + i));
+        });
+        const total = lines.reduce((a, l) => a + l.length + 1, 0);
+        if (chars >= total + 10 && finished === null) { finished = performance.now() / 1000; S.hint(0.5); }
+      }
+    }
+    if (rise < 1) envelopeFront(cx, cy, flap, Math.sin(t * 5));
+    // Coca sits next to it, happy once it's open
+    const catX = Math.min(W - 90 * sc - 30, Math.max(cx + EW / 2, cx + (ot > 0.6 ? PW / 2 : 0)) + 80 * sc);
+    S.drawCat(opened === null ? 'sit2' : 'like4', catX, opened === null ? cy + EH / 2 : Math.max(cy + EH / 2, py + PH / 2), 140 * sc + 40, true);
+    if (finished !== null && performance.now() / 1000 - finished > 90) S.close();
+  });
+})();
+</script>
+</body>
+</html>

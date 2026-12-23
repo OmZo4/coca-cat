@@ -1,0 +1,140 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="scene-base.css">
+<style>.veil { background: radial-gradient(ellipse at 50% 40%, rgba(30,30,80,.92), rgba(6,6,22,.97)); }</style>
+</head>
+<body>
+<div class="veil" id="veil"></div>
+<canvas id="c"></canvas>
+<div id="hint">click anywhere to close</div>
+<script src="scene-common.js"></script>
+<script>
+(() => {
+  const { g, rand } = S;
+  // "/stars Ela | your message"  -> spells Ela, then the shooting star carries the message
+  const parts = (S.text || '').split('|');
+  const NAME = (parts[0] || '').trim() || '♥';
+  const MSG = (parts.slice(1).join('|') || '').trim() || 'You are my favorite star ✨';
+  requestAnimationFrame(() => document.getElementById('veil').classList.add('show'));
+  S.closable(); S.hint(8);
+  ['land1', 'land3', 'land8', 'like4', 'sit2'].forEach(S.img);
+
+  const W = S.W, H = S.H, sc = S.scale();
+  // background sky
+  const sky = Array.from({ length: 260 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(0.4, 1.8), ph: rand(0, 6), sp: rand(1, 3) }));
+
+  // turn the name into star points: draw it off screen, sample its strokes
+  function namePoints() {
+    const off = document.createElement('canvas');
+    const fs = Math.min(W / (NAME.length * 0.8 + 0.6), H * 0.36);
+    off.width = W; off.height = H;
+    const o = off.getContext('2d');
+    o.fillStyle = '#fff'; o.textAlign = 'center'; o.textBaseline = 'middle';
+    o.font = `900 ${fs}px "Segoe UI Black", "Arial Black", "Segoe UI", sans-serif`;
+    o.fillText(NAME, W / 2, H * 0.42);
+    const data = o.getImageData(0, 0, W, H).data;
+    const step = Math.max(8, Math.round(fs / 13));
+    const pts = [];
+    for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) {
+      if (data[(y * W + x) * 4 + 3] > 128) pts.push({ x: x + rand(-2, 2), y: y + rand(-2, 2) });
+    }
+    // keep it to a nice number of stars
+    while (pts.length > 120) pts.splice(Math.floor(Math.random() * pts.length), 1);
+    // order: left to right, chaining to the nearest unvisited star
+    const out = []; const left = pts.slice().sort((a, b) => a.x - b.x);
+    let cur = left.shift(); out.push(cur);
+    while (left.length) {
+      let bi = 0, bd = 1e9;
+      for (let i = 0; i < left.length; i++) {
+        const d = Math.hypot(left[i].x - cur.x, left[i].y - cur.y) + Math.max(0, cur.x - left[i].x) * 0.8;
+        if (d < bd) { bd = d; bi = i; }
+      }
+      cur = left.splice(bi, 1)[0]; out.push(cur);
+    }
+    return { pts: out, link: step * 2.6 };
+  }
+  const { pts, link } = namePoints();
+  const HOP = Math.max(0.09, Math.min(0.3, 11 / pts.length)); // seconds per hop
+  const START = 2.2;
+  const DONE = START + pts.length * HOP;
+  const catH = 70 * sc + 30;
+
+  S.run((t) => {
+    // twinkling sky
+    for (const s of sky) {
+      const a = 0.35 + 0.35 * Math.sin(t * s.sp + s.ph);
+      g.fillStyle = `rgba(255,255,255,${a})`;
+      g.beginPath(); g.arc(s.x, s.y, s.r, 0, Math.PI * 2); g.fill();
+    }
+    const lit = Math.floor((t - START) / HOP) + 1;
+    // lines of light between lit stars
+    g.save();
+    g.lineCap = 'round';
+    g.shadowColor = '#9fc8ff'; g.shadowBlur = 14;
+    for (let i = 1; i < Math.min(lit, pts.length); i++) {
+      const a = pts[i - 1], b = pts[i];
+      if (Math.hypot(a.x - b.x, a.y - b.y) > link) continue;
+      g.strokeStyle = `rgba(190,220,255,${0.55 + 0.25 * Math.sin(t * 2 + i)})`;
+      g.lineWidth = 2.2 * sc + 0.8;
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    }
+    g.restore();
+    // the stars of the name
+    pts.forEach((p, i) => {
+      const on = i < lit;
+      const r = (on ? 4 : 2) * sc + 1.2 + (on ? Math.sin(t * 4 + i) * 0.8 : 0);
+      g.save();
+      g.shadowColor = on ? '#ffe9a8' : '#ffffff'; g.shadowBlur = on ? 22 : 6;
+      g.fillStyle = on ? '#fff6d6' : 'rgba(255,255,255,.45)';
+      g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill();
+      g.restore();
+    });
+    // Coca hopping from star to star
+    if (t > START - 0.6 && t < DONE + 0.6) {
+      const k = Math.max(0, Math.min(pts.length - 1, Math.floor((t - START) / HOP)));
+      const f = S.clamp(((t - START) % HOP) / HOP);
+      const a = pts[Math.max(0, k - 1)], b = pts[k];
+      const x = a.x + (b.x - a.x) * f;
+      const y = a.y + (b.y - a.y) * f - Math.sin(f * Math.PI) * 40 * sc;
+      S.drawCat(f < 0.5 ? 'land3' : 'land8', x, y + 4, catH, b.x > a.x, S.clamp((t - START + 0.6) / 0.6));
+    }
+    // then she sits on the last star, happy
+    if (t >= DONE + 0.6) {
+      const p = pts[pts.length - 1];
+      S.drawCat('like4', p.x + 10, p.y + 4, catH * 1.05, true, 1);
+    }
+    // the shooting star with his message
+    const ts = t - (DONE + 1.4);
+    if (ts > 0) {
+      const dur = 5.5;
+      const u = S.clamp(ts / dur);
+      const sx = -0.1 * W + u * 1.25 * W, sy = H * 0.12 + u * H * 0.1;
+      if (u < 1) {
+        const tail = g.createLinearGradient(sx - 260 * sc, sy - 20 * sc, sx, sy);
+        tail.addColorStop(0, 'rgba(255,255,255,0)'); tail.addColorStop(1, 'rgba(255,240,200,.95)');
+        g.strokeStyle = tail; g.lineWidth = 3; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(sx - 260 * sc, sy - 20 * sc); g.lineTo(sx, sy); g.stroke();
+        g.save(); g.shadowColor = '#fff2c0'; g.shadowBlur = 30; g.fillStyle = '#fffbe9';
+        g.beginPath(); g.arc(sx, sy, 5 * sc + 2, 0, Math.PI * 2); g.fill(); g.restore();
+      }
+      // the message stays written where the star passed
+      g.save();
+      g.font = `${Math.round(30 * sc + 14)}px "Segoe Script", "Segoe Print", cursive`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.shadowColor = 'rgba(255,170,210,.9)'; g.shadowBlur = 18;
+      const msgY = H * 0.8;
+      const full = g.measureText(MSG).width;
+      const reveal = S.clamp((ts - 0.6) / (dur * 0.7));
+      g.beginPath(); g.rect(W / 2 - full / 2 - 10, msgY - 60, (full + 20) * reveal, 120); g.clip();
+      g.fillStyle = '#fff4fa';
+      g.fillText(MSG, W / 2, msgY);
+      g.restore();
+    }
+  }, DONE + 16);
+})();
+</script>
+</body>
+</html>

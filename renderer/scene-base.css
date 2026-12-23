@@ -1,0 +1,12 @@
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; cursor: pointer; }
+canvas { position: fixed; inset: 0; }
+.veil { position: fixed; inset: 0; opacity: 0; transition: opacity 1.6s ease; }
+.title {
+  position: fixed; left: 0; right: 0; text-align: center; pointer-events: none;
+  font-family: "Segoe Script", "Segoe Print", "Brush Script MT", cursive;
+  color: #fff3f8; text-shadow: 0 0 18px rgba(255,140,190,.9), 0 0 40px rgba(255,90,150,.55);
+  opacity: 0; transform: translateY(14px); transition: opacity 2s ease, transform 2s ease;
+  font-size: clamp(28px, 4.4vw, 60px); padding: 0 20px;
+}
+#hint { position: fixed; right: 18px; bottom: 12px; color: rgba(255,240,245,.6); font: 13px "Segoe UI", sans-serif; opacity: 0; transition: opacity 1s; pointer-events: none; }
+.show { opacity: 1 !important; transform: none !important; }

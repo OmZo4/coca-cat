@@ -1,0 +1,131 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="scene-base.css">
+<style>
+  .veil { background: linear-gradient(to bottom, rgba(20,30,60,.55), rgba(60,80,120,.35) 60%, rgba(220,230,245,.15)); }
+  .title { bottom: auto; top: 12vh; }
+</style>
+</head>
+<body>
+<div class="veil" id="veil"></div>
+<canvas id="c"></canvas>
+<div class="title" id="title"></div>
+<div id="hint">click anywhere to close</div>
+<script src="scene-common.js"></script>
+<script>
+(() => {
+  const { g, rand } = S;
+  document.getElementById('title').textContent = S.text || 'Let it snow ❄️ I love you 💕';
+  requestAnimationFrame(() => document.getElementById('veil').classList.add('show'));
+  S.closable(); S.hint(6);
+
+  // snow on the ground: height per 4px column
+  const COL = 4;
+  let ground = [];
+  const groundAt = (x) => ground[Math.max(0, Math.min(ground.length - 1, Math.floor(x / COL)))] || 0;
+  const flakes = [];
+  const prints = [];
+
+  // her walk: along a big heart drawn in the snow (seen from above, flattened)
+  const SPRITES = ['step0', 'step1', 'step2', 'step3', 'step2', 'step1'];
+  SPRITES.forEach(S.img);
+  const WALK_START = 3, WALK_LEN = 16;
+
+  let lastPrint = 0, side = 0;
+  S.run((t) => {
+    const W = S.W, H = S.H, sc = S.scale();
+    if (ground.length !== Math.ceil(W / COL) + 1) ground = new Array(Math.ceil(W / COL) + 1).fill(0);
+    // falling snow
+    const rate = Math.min(1, t / 2) * (W / 7);
+    for (let i = 0; i < rate / 60; i++) {
+      flakes.push({ x: rand(-50, W + 50), y: -10, r: rand(1.2, 4.2), vy: rand(0.6, 1.8), ph: rand(0, 6), sw: rand(0.3, 1.2) });
+    }
+    g.fillStyle = 'rgba(255,255,255,.92)';
+    for (let i = flakes.length - 1; i >= 0; i--) {
+      const f = flakes[i];
+      f.ph += 0.02; f.y += f.vy * (0.6 + f.r / 4); f.x += Math.sin(f.ph) * f.sw * 0.6 + 0.25;
+      const floor = H - groundAt(f.x);
+      if (f.y >= floor) {
+        const k = Math.floor(f.x / COL);
+        if (k >= 0 && k < ground.length && ground[k] < 70 * sc) {
+          // settle, spread a little to the sides so it looks soft
+          ground[k] += f.r * 0.5;
+          if (k > 0) ground[k - 1] += f.r * 0.2;
+          if (k < ground.length - 1) ground[k + 1] += f.r * 0.2;
+        }
+        flakes.splice(i, 1); continue;
+      }
+      g.beginPath(); g.arc(f.x, f.y, f.r, 0, Math.PI * 2); g.fill();
+    }
+    // smooth the snow a bit each frame
+    for (let k = 1; k < ground.length - 1; k++) ground[k] = ground[k] * 0.9 + (ground[k - 1] + ground[k + 1]) * 0.05;
+
+    // a snowy field covers the lower part of the screen, with soft drifts on top
+    const fieldTop = H * 0.42 + (1 - S.ease(t / 3)) * H * 0.6;
+    const grd = g.createLinearGradient(0, fieldTop, 0, H);
+    grd.addColorStop(0, 'rgba(236,242,252,.97)'); grd.addColorStop(1, 'rgba(255,255,255,.98)');
+    g.fillStyle = grd;
+    g.beginPath(); g.moveTo(0, H);
+    for (let k = 0; k < ground.length; k++) {
+      const x = k * COL;
+      g.lineTo(x, fieldTop - ground[k] * 0.6 - 10 * Math.sin(x / 140) * sc - 6 * Math.sin(x / 57));
+    }
+    g.lineTo(W, H); g.closePath(); g.fill();
+
+    // a big heart path in the lower part of the screen
+    const hcx = W / 2, hcy = H * 0.7, hs = Math.min(W * 0.7, H) * 0.3;
+    const p = (u) => {
+      const q = S.heartPoint(u, hcx, hcy, hs);
+      return { x: q.x, y: hcy + (q.y - hcy) * 0.55 };
+    };
+
+    // paw prints, drawn under her
+    for (const pr of prints) {
+      const a = S.clamp((t - pr.t) / 0.4);
+      g.save(); g.translate(pr.x, pr.y); g.rotate(pr.ang);
+      g.fillStyle = `rgba(120,140,185,${0.6 * a})`;
+      const s = 5 * sc + 2;
+      g.beginPath(); g.ellipse(0, 0, s, s * 1.2, 0, 0, Math.PI * 2); g.fill();
+      for (const [dx, dy] of [[-s * 1.1, -s * 1.5], [-s * 0.4, -s * 2], [s * 0.4, -s * 2], [s * 1.1, -s * 1.5]]) {
+        g.beginPath(); g.arc(dx, dy, s * 0.42, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    }
+
+    // Coca walking the heart
+    const u = (t - WALK_START) / WALK_LEN;
+    if (u > -0.2) {
+      const uu = S.clamp(u);
+      const pos = p(uu), ahead = p(Math.min(1, uu + 0.003));
+      const dx = ahead.x - pos.x, dy = ahead.y - pos.y;
+      const goingRight = dx > 0.01 || (Math.abs(dx) <= 0.01 && side);
+      side = goingRight ? 1 : 0;
+      if (u > 0 && u < 1 && t - lastPrint > 0.28) {
+        lastPrint = t;
+        const n = prints.length;
+        const nx = -dy, ny = dx, len = Math.hypot(nx, ny) || 1;
+        const off = (n % 2 ? 1 : -1) * 9 * sc;
+        prints.push({ x: pos.x + nx / len * off, y: pos.y + ny / len * off, ang: Math.atan2(dy, dx) + Math.PI / 2, t });
+      }
+      const frame = u >= 1 || u < 0 ? (u >= 1 ? 'love' : 'step0') : SPRITES[Math.floor(t * 8) % SPRITES.length];
+      const fadeIn = S.clamp((t - WALK_START + 1) / 1);
+      // her pictures face left; flip when going right
+      S.drawCat(frame, pos.x, pos.y + 6 * sc, (u >= 1 ? 140 : 110) * sc + 30, u < 1 && goingRight, fadeIn);
+      if (u >= 1) {
+        // done: the heart glows
+        const k = S.clamp((t - WALK_START - WALK_LEN) / 1.5);
+        g.save(); g.globalAlpha = 0.35 * k; g.strokeStyle = '#ff8fb5'; g.lineWidth = 6 * sc; g.shadowColor = '#ff6fa0'; g.shadowBlur = 25;
+        g.beginPath();
+        for (let i = 0; i <= 120; i++) { const q = p(i / 120); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }
+        g.stroke(); g.restore();
+        document.getElementById('title').classList.add('show');
+      }
+    }
+  }, 40);
+})();
+</script>
+</body>
+</html>

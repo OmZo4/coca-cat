@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="scene-base.css">
+<style>body { cursor: default; }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="scene-common.js"></script>
+<script>
+(() => {
+  // Click-through: she can keep using her PC while the lights follow her mouse.
+  const { g, rand } = S;
+  const sc = S.scale();
+  let mx = S.W / 2, my = S.H / 2, hx = mx, hy = my;
+  window.cursorAt = (x, y) => { mx = x; my = y; };
+  const N = 420;
+  const P = Array.from({ length: N }, (_, i) => {
+    const q = S.heartPoint(i / N, 0, 0, 1);
+    return {
+      a: rand(0, Math.PI * 2), r: rand(40, 260) * (0.6 + sc * 0.5), sp: rand(0.6, 2.2) * (Math.random() < 0.5 ? 1 : -1),
+      hx: q.x, hy: q.y, // its place in the heart outline
+      fill: Math.random() < 0.35, // some fill the inside instead
+      fr: rand(0.1, 0.85),
+      hue: rand(300, 360 + 40) % 360, size: rand(1, 2.8), x: S.W / 2, y: S.H / 2,
+      tw: rand(0, 6),
+    };
+  });
+  const T_SWIRL = 7, T_HEART = 9.5, END = 30;
+  S.run((t) => {
+    // the heart center follows the mouse softly
+    hx += (mx - hx) * 0.08; hy += (my - hy) * 0.08;
+    const form = S.easeInOut((t - T_SWIRL) / (T_HEART - T_SWIRL));
+    const leave = S.clamp((t - (END - 3)) / 3);
+    const beat = 1 + 0.12 * Math.pow(Math.max(0, Math.sin(t * 5.2)), 6) + 0.06 * Math.pow(Math.max(0, Math.sin(t * 5.2 - 0.6)), 6);
+    const size = (90 * sc + 40) * beat;
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    for (const p of P) {
+      p.a += p.sp * 0.01 * (1 - form * 0.8);
+      // swirl position around the cursor
+      const sx = hx + Math.cos(p.a) * p.r * (1 + leave * 3), sy = hy + Math.sin(p.a) * p.r * 0.75 * (1 + leave * 3);
+      // heart position
+      const k = p.fill ? p.fr : 1;
+      const tx = hx + p.hx * size * k, ty = hy + p.hy * size * k;
+      const want = form * (1 - leave);
+      const x = sx + (tx - sx) * want, y = sy + (ty - sy) * want;
+      p.x += (x - p.x) * 0.2; p.y += (y - p.y) * 0.2;
+      const fadeIn = S.clamp(t / 1.5) * (1 - leave);
+      const a = (0.55 + 0.45 * Math.sin(t * 3 + p.tw)) * fadeIn;
+      g.fillStyle = `hsla(${p.hue}, 100%, 72%, ${a})`;
+      g.beginPath(); g.arc(p.x, p.y, p.size, 0, Math.PI * 2); g.fill();
+    }
+    // soft glow in the middle of the heart
+    if (form > 0) {
+      const rg = g.createRadialGradient(hx, hy, 0, hx, hy, size * 1.4);
+      rg.addColorStop(0, `rgba(255,90,150,${0.22 * form * (1 - leave) * beat})`); rg.addColorStop(1, 'rgba(255,90,150,0)');
+      g.fillStyle = rg; g.fillRect(hx - size * 1.5, hy - size * 1.5, size * 3, size * 3);
+    }
+    g.restore();
+  }, END);
+})();
+</script>
+</body>
+</html>
