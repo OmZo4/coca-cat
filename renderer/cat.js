@@ -81,7 +81,7 @@
   let down2 = {};
   hit.addEventListener('mousedown', (e) => {
     if (e.button !== 0 && e.button !== 2) return;
-    down = { x: e.screenX, y: e.screenY, button: e.button };
+    down = { x: e.screenX, y: e.screenY, cx: e.clientX, cy: e.clientY, button: e.button };
     down2 = { ctrl: e.ctrlKey, shift: e.shiftKey };
     if (e.button === 0) api.dragStart();
   });
@@ -90,27 +90,145 @@
     if (!dragging && Math.hypot(e.screenX - down.x, e.screenY - down.y) > 4) {
       dragging = true;
       document.body.classList.add('dragging');
+      pickUp();
     }
-    if (dragging) { if (currentPose !== 'land1') { poseTimers.forEach(clearTimeout); setClasses(); pose('land1'); } api.dragMove(); }
+    if (dragging) { held.mx = e.screenX; held.my = e.screenY; }
   });
   window.addEventListener('mouseup', () => {
     if (!down) return;
     const wasDrag = dragging;
     dragging = false;
     document.body.classList.remove('dragging');
+    if (wasDrag) api.dragMove(held.off());
     api.dragEnd();
     down = null;
     if (!wasDrag && down2.ctrl && down2.shift) { api.secret(); return; }
     if (!wasDrag && mode !== 'run') api.openMenu();
-    else if (wasDrag) {
-      if (mode === 'sleep') { pose('sleep'); return; }
-      // she lands on her paws
-      mode = 'land';
-      setClasses('reacting');
-      const t = anim('land', 9, 95, [1, 2, 3, 4, 5, 6, 7, 8]);
-      backToIdle(t + 500);
-    }
+    else if (wasDrag) letGo();
   });
+
+  // ---------- picked up by the scruff, then put down ----------
+  // She hangs from the cursor like a little pendulum: her body trails behind
+  // when the mouse moves and swings back when it stops. Let go and she drops
+  // on her paws, her legs absorb it, then she sits.
+  const NAPE = { x: 159, y: 91 };          // the back of her neck in the land0 picture
+  const HOLD = { x: NAPE.x + 5, y: NAPE.y + 100 - 26 }; // where that is in the window
+  const FEET = { x: 125, y: 200 };
+  const LIFT = 26, REST = 16;              // how high her paws hang, her angle at rest
+  const FALL = 0.19;                       // seconds
+  const body = document.getElementById('body');
+  const held = {
+    on: false, falling: false, raf: 0, last: 0, t: 0, asleep: false,
+    mx: 0, my: 0, px: 0, py: 0, vx: 0, vy: 0, // mouse
+    a: 0, av: 0,                             // swing angle and speed
+    s: 1, sv: 0,                             // stretch while held
+    q: 1, qv: 0,                             // squash on the ground
+    lift: 0, a0: 0, from: { x: 0, y: 0 }, kick: 0, steps: [],
+    // where the cursor should be in the window: slides from where she was
+    // grabbed to the scruff
+    off() {
+      const k = 1 - Math.pow(1 - Math.min(1, held.t / 0.22), 3);
+      return { x: held.from.x + (HOLD.x - held.from.x) * k, y: held.from.y + (HOLD.y - held.from.y) * k };
+    },
+  };
+  // change picture with a very short blend, so nothing pops
+  function blend(name, ms) {
+    if (name === currentPose) return;
+    const old = sprite.cloneNode();
+    old.removeAttribute('id');
+    old.className = 'ghost';
+    sprite.after(old);
+    pose(name);
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' });
+    setTimeout(() => old.remove(), ms + 20);
+  }
+  function pickUp() {
+    cancelAnimationFrame(held.raf);
+    clearTimeout(modeTimer);
+    poseTimers.forEach(clearTimeout);
+    stopPurr();
+    bowl.classList.add('hidden');
+    toy.classList.add('hidden');
+    hideBubble(); // it would cover her face
+    if (mode !== 'held') held.asleep = mode === 'sleep';
+    mode = 'held';
+    setClasses('held');
+    Object.assign(held, { on: true, falling: false, t: 0, last: performance.now(), px: down.x, py: down.y, mx: down.x, my: down.y, vx: 0, vy: 0, from: { x: down.cx, y: down.cy }, sv: 1.6, kick: 1.4 });
+    blend('land0', 120);
+    held.raf = requestAnimationFrame(holdFrame);
+  }
+  function letGo() {
+    held.on = false;
+    held.falling = true;
+    held.t = 0;
+    held.a0 = held.a;
+    held.l0 = held.lift;
+    held.steps = [
+      [0, () => blend('land4', 60)],
+      [0.11, () => blend('land5', 45)],
+      [FALL, () => { blend('land6', 40); held.qv = -3.4; }],
+      [FALL + 0.09, () => blend('land7', 55)],
+      [FALL + 0.20, () => blend('land8', 70)],
+      [FALL + 0.50, () => { held.qv = 1.5; }],
+      [FALL + 0.60, () => {
+        if (held.asleep) { mode = 'sleep'; blend('sleep', 160); return; }
+        blend(IDLE, 60); held.q = 0.86; held.qv = 1.2;
+      }],
+      [FALL + 1.15, () => {
+        held.falling = false;
+        body.style.transform = '';
+        Object.assign(held, { a: 0, av: 0, s: 1, sv: 0, q: 1, qv: 0, lift: 0 });
+        if (held.asleep) { setClasses('sleeping'); return; }
+        backToIdle(0);
+      }],
+    ];
+  }
+  function holdFrame(now) {
+    let dt = Math.min(0.05, (now - held.last) / 1000);
+    held.last = now;
+    if (dt > 0) {
+      held.t += dt;
+      if (held.on) {
+        const k = 1 - Math.exp(-dt * 22);
+        held.vx += ((held.mx - held.px) / dt - held.vx) * k;
+        held.vy += ((held.my - held.py) / dt - held.vy) * k;
+        held.px = held.mx; held.py = held.my;
+        held.lift = LIFT * (1 - Math.pow(1 - Math.min(1, held.t / 0.22), 3));
+        // now and then she wiggles her legs
+        held.kick -= dt;
+        if (held.kick < 0) {
+          held.kick = rand(1.6, 3.2);
+          held.av += 90 * (Math.random() < 0.5 ? -1 : 1);
+          blend('land1', 130);
+          setTimeout(() => { if (held.on) blend('land0', 150); }, 380);
+        }
+        api.dragMove(held.off());
+      } else {
+        // falling: speeds up like a real drop, and she turns her paws to the floor
+        const f = Math.min(1, held.t / FALL);
+        held.lift = held.l0 * (1 - f * f);
+        held.a = held.a0 * (1 - f * f * (3 - 2 * f));
+        held.av = 0;
+      }
+      // springs, in small steps so slow frames stay stable
+      for (let i = 0; i < 5; i++) {
+        const h = dt / 5;
+        if (held.on) {
+          const goal = REST + Math.max(-42, Math.min(42, held.vx * 0.030));
+          held.av += ((goal - held.a) * 95 - held.av * 6.5) * h;
+          held.a += held.av * h;
+        }
+        const long = held.on ? 1.03 + Math.max(-0.07, Math.min(0.09, -held.vy * 0.00006)) : 1;
+        held.sv += ((long - held.s) * 260 - held.sv * 17) * h; held.s += held.sv * h;
+        held.qv += ((1 - held.q) * 330 - held.qv * 20) * h; held.q += held.qv * h;
+      }
+      while (!held.on && held.steps.length && held.t >= held.steps[0][0]) held.steps.shift()[1]();
+    }
+    if (!held.on && !held.falling) return;
+    const wide = 1 + (1 - held.q) * 0.6, thin = 1 - (held.s - 1) * 0.5;
+    body.style.transform = `translate(${FEET.x}px,${FEET.y}px) scale(${wide},${held.q}) translate(${NAPE.x - FEET.x}px,${NAPE.y - FEET.y - held.lift}px) rotate(${held.a}deg) scale(${thin},${held.s}) translate(${-NAPE.x}px,${-NAPE.y}px)`;
+    held.raf = requestAnimationFrame(holdFrame);
+  }
   hit.addEventListener('contextmenu', (e) => e.preventDefault());
   bubble.addEventListener('click', () => hideBubble());
 
@@ -427,6 +545,17 @@
 
   api.onAction((name, data) => {
     lastActivity = Date.now();
+    // while she is in the air or landing, only talking is allowed; the rest waits
+    if (held.on || held.falling) {
+      if (name === 'say') { say(data.text, { ms: data.ms || 7000 }); return; }
+      if (['walk', 'walkEnd', 'cursor', 'run', 'sniff'].includes(name)) return;
+      const wait = setInterval(() => {
+        if (held.on || held.falling) return;
+        clearInterval(wait);
+        if (actions[name]) actions[name](data);
+      }, 200);
+      return;
+    }
     if (actions[name]) actions[name](data);
   });
 

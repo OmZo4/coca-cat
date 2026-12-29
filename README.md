@@ -45,7 +45,8 @@ Note: the repo is public, so anyone who finds it could read the message.
 To send the same command again, add something after it, like `/update 2`.
 
 **Full-screen moments:** `/snow`, `/stars Ela | message`, `/lanterns note | note`, `/letter your text`, `/galaxy`
-(details in the [1.2.0 release notes](https://github.com/OmZo4/coca-cat/releases/tag/v1.2.0)).
+(details in the [1.2.0 release notes](https://github.com/OmZo4/coca-cat/releases/tag/v1.2.0)),
+`/roses your text` (a big 3D bouquet made of your words, [1.3.0](https://github.com/OmZo4/coca-cat/releases/tag/v1.3.0)).
 
 ## Sending her an update
 
