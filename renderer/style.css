@@ -55,8 +55,10 @@ body.dragging #hit { cursor: grabbing; }
 .running.left #sprite { animation-name: gallop-l; }
 @keyframes gallop { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-8px); } }
 @keyframes gallop-l { 0%,100% { transform: translateX(-50%) scaleX(-1) translateY(0); } 50% { transform: translateX(-50%) scaleX(-1) translateY(-8px); } }
-.dragging #sprite { animation: dangle .8s ease-in-out infinite; }
-@keyframes dangle { 0%,100% { transform: translateX(-50%) rotate(-5deg); } 50% { transform: translateX(-50%) rotate(5deg); } }
+/* picked up: cat.js moves #body (swing, drop, squash), the picture itself stays still */
+#body { position: absolute; inset: 0; transform-origin: 0 0; pointer-events: none; }
+.held #sprite { animation: none; }
+.ghost { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); pointer-events: none; }
 
 .playing { animation: pounce 1.2s ease-in-out infinite; }
 @keyframes pounce {

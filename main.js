@@ -359,8 +359,10 @@ ipcMain.on('drag-start', () => {
   drag = { offX: p.x - wx, offY: p.y - wy };
 });
 
-ipcMain.on('drag-move', () => {
+ipcMain.on('drag-move', (_e, off) => {
   if (!win || !drag) return;
+  // she slides under the cursor so it holds her by the scruff
+  if (off && Number.isFinite(off.x) && Number.isFinite(off.y)) { drag.offX = Math.round(off.x); drag.offY = Math.round(off.y); }
   const p = screen.getCursorScreenPoint();
   win.setBounds({ x: p.x - drag.offX, y: p.y - drag.offY, width: WIN_W, height: WIN_H });
 });
@@ -445,13 +447,14 @@ function showFlower() {
   if (win) { if (!win.isVisible()) showCat(); win.webContents.send('action', 'pet'); }
 }
 
-// ---- Full-screen moments: /stars /lanterns /snow /letter /galaxy ----
+// ---- Full-screen moments: /stars /lanterns /snow /letter /galaxy /roses ----
 // The text after the command (in message.txt) is passed to the scene.
 const SCENES = {
   stars: { after: 'He wrote your name in the stars ✨💕' },
   lanterns: { after: 'All those lanterns were for you 🏮💕' },
   snow: { after: 'Did you see my paw prints? ❄️🐾💕' },
   letter: { after: 'He wrote that just for you 💌' },
+  roses: { after: 'These roses will never die 🌹💕' },
   galaxy: { after: 'A whole galaxy for you 🌌💕', clickThrough: true },
 };
 let sceneWin = null;
@@ -488,7 +491,8 @@ function showScene(name, text) {
 
 function runCommand(cmd, raw = '') {
   if (settings.receiver) return;
-  const name = cmd.split(/\s+/)[0];
+  let name = cmd.split(/\s+/)[0];
+  if (name === 'bouquet') name = 'roses';
   if (SCENES[name]) { showScene(name, raw.replace(/^\/\s*\S+\s*/, '')); return; }
   if (name === 'hug') { if (isAway() && lifeApi) lifeApi.comeBack(); return; }
   if (isAway()) return;

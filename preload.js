@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('catApp', {
   dragStart: () => ipcRenderer.send('drag-start'),
-  dragMove: () => ipcRenderer.send('drag-move'),
+  dragMove: (off) => ipcRenderer.send('drag-move', off),
   dragEnd: () => ipcRenderer.send('drag-end'),
   openMenu: () => ipcRenderer.send('open-menu'),
   secret: () => ipcRenderer.send('secret'),
