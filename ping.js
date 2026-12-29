@@ -18,14 +18,22 @@ function listen(topic, since, onMessage) {
   async function loop() {
     while (!stopped) {
       try {
-        const res = await fetch(`${BASE}/${topic}/json?since=${encodeURIComponent(last)}`);
-        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+        // After the PC sleeps, the connection can die silently. ntfy sends a
+        // keepalive about every 45s, so if nothing comes for 2 minutes, reconnect.
+        const ctrl = new AbortController();
+        let quiet;
+        const kick = () => { if (ctrl.signal.aborted) return; clearTimeout(quiet); quiet = setTimeout(() => ctrl.abort(), 120000); };
+        kick();
+        const res = await fetch(`${BASE}/${topic}/json?since=${encodeURIComponent(last)}`, { signal: ctrl.signal });
+        if (!res.ok || !res.body) { clearTimeout(quiet); throw new Error(`HTTP ${res.status}`); }
         const reader = res.body.getReader();
         const dec = new TextDecoder();
         let buf = '';
         for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
+          let r;
+          try { r = await reader.read(); } finally { kick(); }
+          const { value, done } = r;
+          if (done) { clearTimeout(quiet); break; }
           buf += dec.decode(value, { stream: true });
           let i;
           while ((i = buf.indexOf('\n')) >= 0) {

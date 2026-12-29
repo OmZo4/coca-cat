@@ -63,6 +63,7 @@ function bringBack() {
   if (!win) return;
   if (chase) endChase(false);
   clearTimeout(hideTimer);
+  hideTimer = null;
   const area = screen.getPrimaryDisplay().workArea;
   const p = placeCat(area.x + area.width - WIN_W - 40, area.y + area.height - WIN_H);
   update({ x: p.x, y: p.y });
@@ -74,7 +75,12 @@ function bringBack() {
 const isAway = () => !!(settings && settings.away);
 function showCat() {
   if (!win || isAway()) return;
-  win.show();
+  win.showInactive();
+  // Windows can drop "always on top" and skip repainting a transparent window
+  // that was hidden for a long time, so set both again every time she appears.
+  applyAlwaysOnTop();
+  win.moveTop();
+  win.webContents.invalidate();
 }
 
 function createWindow() {
@@ -101,6 +107,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      backgroundThrottling: false, // keep drawing even after hours hidden
     },
   });
 
@@ -151,7 +158,7 @@ let hideTimer = null;
 function hideFor(minutes) {
   win.hide();
   clearTimeout(hideTimer);
-  hideTimer = setTimeout(() => { showCat(); act('hello'); }, minutes * 60 * 1000);
+  hideTimer = setTimeout(() => { hideTimer = null; showCat(); act('hello'); }, minutes * 60 * 1000);
 }
 
 function buildMenu() {
@@ -608,6 +615,7 @@ app.whenReady().then(() => {
     update,
     say,
     placeCat,
+    showCat,
     canAct: (o = {}) => !!(win && win.isVisible() && !drag && !chase && !busy && !sleeping
       && !(flowerWin && !flowerWin.isDestroyed()) && !isAway() && (o.allowWalking || !lifeApi || !lifeApi.isWalking())),
   });
@@ -621,6 +629,8 @@ app.whenReady().then(() => {
   // Safety net: if the cat ever ends up off screen or the wrong size
   // (screen unplugged, resolution changed…), put her back.
   setInterval(() => {
+    // She should be on screen (not away hugging him, not hidden for a while) but isn't: show her.
+    if (win && !isAway() && !hideTimer && !win.isVisible()) { showCat(); return; }
     if (win && !drag && !chase && catIsLost()) {
       const b = win.getBounds();
       const p = placeCat(b.x, b.y);

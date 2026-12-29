@@ -138,7 +138,8 @@ module.exports = function life(ctx) {
     const toRight = b.x + WIN_W / 2 > area.x + area.width / 2;
     const edgeX = toRight ? area.x + area.width + 10 : area.x - WIN_W - 10;
     ctx.update({ away: true, awaySince: Date.now(), homeX: b.x, homeY: b.y, awaySide: toRight ? 'right' : 'left' });
-    const leave = () => { const w = ctx.getWin(); if (w) w.hide(); };
+    // only disappear if she is still meant to be away (he may have hugged back already)
+    const leave = () => { const w = ctx.getWin(); if (w && ctx.getSettings().away) w.hide(); };
     win.webContents.send('action', 'walk', { dir: toRight ? 'right' : 'left' });
     if (!walkTo(edgeX, leave, 3, true)) leave();
   }
@@ -153,17 +154,31 @@ module.exports = function life(ctx) {
     const homeY = typeof s.homeY === 'number' ? s.homeY : area.y + area.height - WIN_H;
     const startX = fromRight ? area.x + area.width + 10 : area.x - WIN_W - 10;
     ctx.update({ away: false });
+    // if she was still walking out, stop that first (or it would hide her again)
+    if (walk) stopWalk('interrupted');
     win.setBounds({ x: startX, y: homeY, width: WIN_W, height: WIN_H });
-    win.show();
-    win.webContents.send('action', 'walk', { dir: fromRight ? 'left' : 'right' });
-    walkTo(homeX, () => {
+    ctx.showCat();
+    const arrived = () => {
       const w = ctx.getWin();
       if (!w) return;
+      const p = ctx.placeCat(homeX, homeY);
+      ctx.update({ x: p.x, y: p.y });
+      ctx.showCat();
       w.webContents.send('action', 'hugBack', { byHerself });
       changeMood(10);
-    }, 3, true);
-    // walkTo(offscreen) skips the usual tidy-up, so put her exactly home afterwards
-    setTimeout(() => { if (!walk) { const p = ctx.placeCat(win.getBounds().x, homeY); ctx.update({ x: p.x, y: p.y }); } }, 8000);
+    };
+    win.webContents.send('action', 'walk', { dir: fromRight ? 'left' : 'right' });
+    if (!walkTo(homeX, arrived, 3, true)) arrived();
+    // safety: however the walk went, make sure she ends up home and visible
+    setTimeout(() => {
+      if (walk || ctx.getSettings().away) return;
+      const w = ctx.getWin();
+      if (!w) return;
+      if (!w.isVisible()) ctx.showCat();
+      const b = w.getBounds();
+      const p = ctx.placeCat(b.x, b.y);
+      ctx.update({ x: p.x, y: p.y });
+    }, 15000);
   }
 
   // ---------------- little gifts ----------------
