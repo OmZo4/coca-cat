@@ -112,6 +112,9 @@ function createWindow() {
   });
 
   applyAlwaysOnTop();
+  // when the app quits (for example to install an update) the window is closed
+  // before the timers stop, so forget it and let every timer see "no window"
+  win.on('closed', () => { win = null; });
   win.setIgnoreMouseEvents(true, { forward: true });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.on('did-finish-load', () => {
@@ -600,6 +603,10 @@ function startReceiver() {
   ping.listen(PING_TOPIC, settings.lastPingId || '12h', gotPing);
 }
 
+// Never show her a scary error box: log it and keep going.
+process.on('uncaughtException', (err) => { console.error('Coca error:', err); });
+process.on('unhandledRejection', (err) => { console.error('Coca error:', err); });
+
 app.whenReady().then(() => {
   settings = settingsStore.load();
   if (process.platform === 'win32') app.setAppUserModelId('com.coca.cat');
@@ -610,7 +617,7 @@ app.whenReady().then(() => {
   createTray();
   lifeApi = lifeModule({
     WIN_W, WIN_H,
-    getWin: () => win,
+    getWin: () => (win && !win.isDestroyed() ? win : null),
     getSettings: () => settings,
     update,
     say,
